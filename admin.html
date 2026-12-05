@@ -451,9 +451,14 @@
                 <input id="disputeReplyInput" type="text" placeholder="Type a reply to the buyer…" autocomplete="off" />
                 <button class="btn-open btn-send" id="disputeSendBtn" type="button">Send</button>
               </div>
+              <div class="section-note" style="margin:10px 0 4px">Message seller — use this to tell the seller to take the channel back and recover the account. The seller sees it in the Deal Chat as Admin.</div>
+              <div class="chat-input-row">
+                <input id="disputeSellerInput" type="text" placeholder="Seller ko message — channel wapas lene aur account recover karne ke liye…" autocomplete="off" />
+                <button class="btn-open btn-send" id="disputeSellerSendBtn" type="button">Send to seller</button>
+              </div>
               <div class="deal-actions">
                 <button class="btn-release" id="disputeReleaseBtn" type="button">Release to seller</button>
-                <button class="btn-refund" id="disputeRefundBtn" type="button">Refund to buyer</button>
+                <button class="btn-refund" id="disputeRefundBtn" type="button">Refund to buyer — Payment Back</button>
               </div>
               <div class="deal-result" id="disputeChatResult" aria-live="polite"></div>
             </div>
@@ -501,6 +506,8 @@
         var disputeMessages = document.getElementById("disputeMessages");
         var disputeReplyInput = document.getElementById("disputeReplyInput");
         var disputeSendBtn = document.getElementById("disputeSendBtn");
+        var disputeSellerInput = document.getElementById("disputeSellerInput");
+        var disputeSellerSendBtn = document.getElementById("disputeSellerSendBtn");
         var disputeReleaseBtn = document.getElementById("disputeReleaseBtn");
         var disputeRefundBtn = document.getElementById("disputeRefundBtn");
         var disputeChatResult = document.getElementById("disputeChatResult");
@@ -895,8 +902,32 @@
             disputeChatResult.textContent = REACH_ERROR;
           });
         });
+        disputeSellerSendBtn.addEventListener("click", function () {
+          var text = disputeSellerInput.value.trim();
+          if (!text || !openDisputeDealId) return;
+          disputeSellerSendBtn.disabled = true;
+          postJson("/api/adminsellermessage", { ownerPin: ownerPin, dealId: openDisputeDealId, text: text }).then(function (r) {
+            disputeSellerSendBtn.disabled = false;
+            if (!r.ok || !r.data || !r.data.ok) {
+              disputeChatResult.className = "deal-result show err";
+              var m = r.data && (r.data.error || r.data.message);
+              disputeChatResult.textContent = m ? String(m) : "Message not sent. Please try again.";
+              return;
+            }
+            disputeSellerInput.value = "";
+            disputeChatResult.className = "deal-result show ok";
+            disputeChatResult.textContent = "Message sent to the seller — the seller sees it in the Deal Chat as Admin.";
+          }).catch(function () {
+            disputeSellerSendBtn.disabled = false;
+            disputeChatResult.className = "deal-result show err";
+            disputeChatResult.textContent = REACH_ERROR;
+          });
+        });
         disputeReleaseBtn.addEventListener("click", function () { resolveDispute("release"); });
-        disputeRefundBtn.addEventListener("click", function () { resolveDispute("refund"); });
+        disputeRefundBtn.addEventListener("click", function () {
+          if (!window.confirm("Buyer ko payment wapas karni hai? Deal Refunded ho jayegi.")) return;
+          resolveDispute("refund");
+        });
 
         function postJson(path, body) {
           return fetch(SERVER + path, {
@@ -1009,7 +1040,29 @@
                 return;
               }
               if (stats.status === 401 || stats.status === 403 || list.status === 401 || list.status === 403) {
-                show(errorMsg, "The server did not accept this Owner PIN. Check the PIN and try again.");
+                show(errorMsg, "Owner PIN ghalat hai — PIN dobara check karke likhein.");
+                dashboard.classList.remove("show");
+                renderUsers(null);
+                renderDeals(null);
+                renderApprovals(null);
+                renderDisputes(null);
+                return;
+              }
+              // Wrong PIN: the server answers HTTP 200 with
+              // {ok:false, error:"Owner PIN ghalat hai."}, so the 401/403
+              // check above never fires. Catch it here and show it in red
+              // below the PIN box instead of an empty "Connected" panel.
+              var coreErr = null;
+              [stats, list].forEach(function (r) {
+                if (r && r.data && r.data.ok === false && r.data.error) coreErr = String(r.data.error);
+              });
+              if (coreErr) {
+                show(errorMsg, /pin/i.test(coreErr) ? "Owner PIN ghalat hai — PIN dobara check karke likhein." : coreErr);
+                dashboard.classList.remove("show");
+                renderUsers(null);
+                renderDeals(null);
+                renderApprovals(null);
+                renderDisputes(null);
                 return;
               }
 

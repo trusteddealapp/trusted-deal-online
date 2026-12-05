@@ -421,6 +421,17 @@ const routes = {
     const m = { id: uid(), chatId: d.disputeChatId, senderId: 'admin', text, type: 'text', createdAt: now() };
     db.messages.push(m); saveDb(); return { ok: true, message: disputeMessagePublic(m) };
   },
+  // Admin messages the seller inside the deal chat (from the Owner Panel),
+  // e.g. in a dispute: tell the seller to take the channel back from the
+  // buyer and recover the account before the payment is refunded.
+  'POST /api/adminsellermessage': (b) => {
+    if (!ownerOk(b)) return { ok: false, error: 'Owner PIN ghalat hai.' };
+    const d = getDeal(b.dealId); if (!d) return { ok: false, error: 'Deal nahi mili.' };
+    if (!d.chatId) return { ok: false, error: 'Deal chat nahi mili.' };
+    const text = String(b.text || '').trim(); if (!text) return { ok: false, error: 'Message khali hai.' };
+    const m = { id: uid(), chatId: d.chatId, senderId: 'admin', text, type: 'text', createdAt: now() };
+    db.messages.push(m); saveDb(); return { ok: true, message: disputeMessagePublic(m) };
+  },
   // Payment-approval requests waiting for the admin.
   'POST /api/adminapprovals': (b) => {
     if (!ownerOk(b)) return { ok: false, error: 'Owner PIN ghalat hai.' };
