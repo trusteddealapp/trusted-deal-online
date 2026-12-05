@@ -270,12 +270,9 @@
       .conn-bar.ok { background: #dcfce7; color: #166534; border: 1.5px solid #86efac; }
       .conn-bar.bad { background: #fee2e2; color: #991b1b; border: 1.5px solid #fca5a5; }
       .conn-bar.checking { background: #fef3c7; color: #92400e; border: 1.5px solid #fcd34d; }
-      .problems-box { margin: 0 0 14px; }
-      .problem-row { background: #fef2f2; border: 1.5px solid #fca5a5; border-radius: 10px; padding: 10px 12px; margin: 6px 0; font-size: 0.95rem; color: #7f1d1d; }
-      .problem-row.warn { background: #fffbeb; border-color: #fcd34d; color: #78350f; }
-      .problem-row b { display: block; margin-bottom: 2px; }
-      .problem-row .p-deal { color: var(--muted); font-size: 0.85rem; }
-      .problem-row button { margin-top: 6px; }
+      /* v1.4.17: the red problem boxes are GONE from the panel (user order
+         5 Dec 2026 ~21:13 PKT). Problems now live as plain Reports rows
+         inside Chats → Help & Support (.report-row above). */
       /* v1.4.9 Inbox: one thread per paid deal */
       .inbox-thread { cursor: pointer; }
       .inbox-thread:hover { border-color: var(--accent); }
@@ -295,6 +292,10 @@
         border-radius: 999px;
         padding: 4px 11px;
       }
+      /* v1.4.17 — Deals history pills: Done green, Cancelled grey, Expired red. */
+      .deal-status.st-done { background: #dcfce7; color: #166534; }
+      .deal-status.st-cancelled { background: #f1f5f9; color: #475569; }
+      .deal-status.st-expired { background: #fee2e2; color: #991b1b; }
       .deal-actions {
         display: flex;
         flex-wrap: wrap;
@@ -538,6 +539,70 @@
       .tab-btn.active { background: var(--purple); color: #fff; }
       .view { display: none; }
       .view.show { display: block; }
+      /* v1.4.17 — inner screens are FULL screens: when a box is open, the
+         panel title, PIN form and status area are hidden, so the inner view
+         is the whole screen (WhatsApp-style), not content below the PIN card. */
+      body.inner-open .card > .shield,
+      body.inner-open .card > h1,
+      body.inner-open .card > .subtitle,
+      body.inner-open #pinForm,
+      body.inner-open #statusArea { display: none; }
+      /* v1.4.17 — after a successful PIN the PIN form stays hidden (the
+         demo main screen shows only the title + 4 boxes). */
+      body.pin-done #pinForm { display: none; }
+      .main-hint { text-align: center; color: var(--muted); font-size: .92rem; margin: 14px 0 0; }
+      /* v1.4.17 — Approval list rows: one line per approval. Name on the
+         box, mobile below it, Approve + Reject in front (right side).
+         Tap the row (not a button) to open the full detail card. */
+      .approval-row {
+        display: flex; flex-wrap: wrap; gap: 10px; align-items: center;
+        border: 1px solid var(--line); border-radius: 12px;
+        padding: 12px 14px; margin-bottom: 10px; background: var(--card);
+        cursor: pointer;
+      }
+      .approval-row:hover { border-color: var(--purple); }
+      .approval-row .a-who { flex: 1; min-width: 0; text-align: left; }
+      .approval-row .a-name { font-weight: 800; font-size: 1.02rem; }
+      .approval-row .a-mobile { color: var(--muted); font-size: .9rem; margin-top: 2px; }
+      .approval-row .a-actions { display: flex; gap: 8px; flex: none; }
+      .approval-row .a-actions button { padding: 9px 14px; font-size: .92rem; }
+      .approval-row .deal-result { flex-basis: 100%; margin: 0; }
+      /* v1.4.17 — Users inner: Chat + Block right in front of each user. */
+      .user-card {
+        border: 1px solid var(--line); border-radius: 12px;
+        padding: 12px 14px; margin-bottom: 10px; background: var(--card);
+      }
+      .user-card .u-main { display: flex; gap: 12px; align-items: center; cursor: pointer; text-align: left; }
+      .user-card .u-main .avatar { flex: none; }
+      .user-card .u-who { flex: 1; min-width: 0; }
+      .user-card .u-name { font-weight: 800; font-size: 1.05rem; }
+      .user-card .u-sub { color: var(--muted); font-size: .88rem; margin-top: 2px; }
+      .user-card .u-actions { display: flex; gap: 10px; margin-top: 10px; }
+      .user-card .u-actions button { flex: 1; padding: 10px 12px; font-size: .95rem; }
+      /* v1.4.17 — Chats inner: Help Support row at the top. */
+      .help-row {
+        width: 100%; display: flex; gap: 12px; align-items: center;
+        border: 1.5px solid var(--purple); border-radius: 12px;
+        padding: 12px 14px; margin-bottom: 12px; background: var(--purple-faint);
+        color: var(--ink); cursor: pointer; text-align: left; font: inherit;
+      }
+      .help-row .h-ico {
+        flex: none; width: 42px; height: 42px; border-radius: 50%;
+        background: var(--purple); color: #fff; font-weight: 800; font-size: 1.3rem;
+        display: flex; align-items: center; justify-content: center;
+      }
+      .help-row .h-who { flex: 1; min-width: 0; }
+      .help-row .h-name { display: block; font-weight: 800; font-size: 1.05rem; }
+      .help-row .h-sub { display: block; color: var(--purple); font-size: .9rem; margin-top: 2px; }
+      .help-row .h-chev { color: var(--purple); font-size: 1.3rem; font-weight: 800; }
+      /* v1.4.17 — Reports list inside Help & Support (plain rows, no red alarm). */
+      .report-row {
+        border: 1px solid var(--line); border-radius: 10px;
+        padding: 10px 12px; margin: 6px 0; font-size: .95rem; background: var(--card);
+      }
+      .report-row b { display: block; margin-bottom: 2px; }
+      .report-row .p-deal { color: var(--muted); font-size: .85rem; }
+      .report-row button { margin-top: 6px; }
       .direct-item {
         width: 100%;
         text-align: left;
@@ -807,11 +872,12 @@
         </div>
 
         <div id="dashboard">
-          <!-- v1.4.16: after the PIN, ONLY the 4 boxes show. No green
+          <!-- v1.4.17: after the PIN, ONLY the 4 boxes show. No green
                Connected box, no tabs row, no "Deals — per person" and no
-               "All deals" on the main screen. Tap a box for its inner
-               screen. The green "Connected" bar is gone; problems still
-               show in RED below (v1.4.9 live feed). -->
+               "All deals" on the main screen. No red problem boxes either
+               (user order 5 Dec 2026 ~21:13 PKT — reports live in
+               Chats → Help & Support now). Tap a box for its inner
+               screen — it opens as a NEW FULL screen, not below. -->
           <div id="view-main" class="view show">
             <div class="counts" id="countsGrid">
               <button type="button" class="count-box" id="boxUsers"><div class="num" id="countUsers">–</div><div class="lbl">Verified Users</div></button>
@@ -819,14 +885,13 @@
               <button type="button" class="count-box" id="boxChats"><div class="num" id="countChats">–</div><div class="lbl">Chats</div></button>
               <button type="button" class="count-box" id="boxDeals"><div class="num" id="countDeals">–</div><div class="lbl">Deals</div></button>
             </div>
+            <p class="main-hint">Tap a box to open it</p>
           </div>
-
-          <div id="problemsBox" class="problems-box" style="display:none"></div>
 
           <div class="view" id="view-users">
             <div class="inner-head"><button type="button" class="back-btn" data-back="main" aria-label="Back">←</button><h2>Users</h2></div>
             <div class="section">
-              <p class="section-note">Kisi user par tap karein — profile khulegi, Chat with user aur Block user dono wahan hain. Blocked user deal nahi bana sakta aur message nahi bhej sakta.</p>
+              <p class="section-note" id="usersCountNote">Kisi user par tap karein — profile khulegi, Chat with user aur Block user dono wahan hain. Blocked user deal nahi bana sakta aur message nahi bhej sakta.</p>
               <div id="usersViewList"></div>
               <div id="userDetailBox" style="display:none"></div>
             </div>
@@ -834,25 +899,44 @@
 
           <div class="view" id="view-approval">
             <div class="inner-head"><button type="button" class="back-btn" data-back="main" aria-label="Back">←</button><h2>Approval</h2></div>
-            <div class="section">
-              <h3>Payment approvals</h3>
-              <p class="section-note">Buyer ne payment bhej di hai. Approve karein to deal start hogi (Pending → Admin Approved). Reject karein to deal wapas negotiating par chali jayegi.</p>
-              <div id="approvalsList"></div>
+            <!-- v1.4.17 — TWO LEVELS (user correction 5 Dec 2026 ~21:23 PKT):
+                 list first (one row per approval: NAME + mobile below,
+                 Approve + Reject in front), tap a row → full detail card
+                 inside #approvalDetailBox below. No Reports section here —
+                 reports live in Chats → Help & Support. -->
+            <div id="approvalListWrap">
+              <div class="section">
+                <h3>Payment approvals</h3>
+                <p class="section-note">Buyer ne payment bhej di hai. Kisi row par tap karein to poori detail khulegi. Approve karein to deal start hogi (Pending → Admin Approved). Reject karein to deal wapas negotiating par chali jayegi.</p>
+                <div id="approvalsList"></div>
+              </div>
+              <div class="section">
+                <h3>✓ Buyer confirmed — ready to release</h3>
+                <p class="section-note">Buyer ne Confirm kar diya — channel mil gaya. Release dabate hi payment seller ko milega.</p>
+                <div id="buyerConfirmedList"></div>
+              </div>
+              <div class="section">
+                <h3>Buyer ne Cancel kiya</h3>
+                <p class="section-note">Seller channel wapas le, phir Admin refund kare. Refund button sirf tab dikhega jab seller deal chat mein confirm kare ke channel wapas le liya. WhatsApp par kuch nahi poochhna.</p>
+                <div id="cancelRequestsList"></div>
+              </div>
             </div>
-            <div class="section">
-              <h3>✓ Buyer confirmed — ready to release</h3>
-              <p class="section-note">Buyer ne Confirm kar diya — channel mil gaya. Release dabate hi payment seller ko milega.</p>
-              <div id="buyerConfirmedList"></div>
-            </div>
-            <div class="section">
-              <h3>Buyer ne Cancel kiya</h3>
-              <p class="section-note">Seller channel wapas le, phir Admin refund kare. Refund button sirf tab dikhega jab seller deal chat mein confirm kare ke channel wapas le liya. WhatsApp par kuch nahi poochhna.</p>
-              <div id="cancelRequestsList"></div>
+            <div id="approvalDetailBox" style="display:none">
+              <div class="inner-head"><button type="button" class="back-btn" data-back="approval-list" aria-label="Back to Approval">←</button><h2>Approval detail</h2></div>
+              <div id="approvalDetailContent"></div>
             </div>
           </div>
 
           <div class="view" id="view-chats">
             <div class="inner-head"><button type="button" class="back-btn" data-back="main" aria-label="Back">←</button><h2>Inbox — Chats</h2></div>
+            <!-- v1.4.17 — Help Support is a row at the top of Chats (demo).
+                 Tap it → the full Help Support screen opens (own view).
+                 Reports arrive under Help & Support, NOT in Approval. -->
+            <button type="button" class="help-row" id="helpSupportRow">
+              <span class="h-ico">?</span>
+              <span class="h-who"><span class="h-name">Help Support</span><span class="h-sub">Report a problem / get help</span></span>
+              <span class="h-chev">›</span>
+            </button>
             <div class="section">
               <div id="inboxList"></div>
               <div id="inboxThreadBox" style="display:none">
@@ -866,25 +950,6 @@
                 </div>
                 <div class="deal-result" id="inboxThreadResult" aria-live="polite"></div>
                 <div class="deal-actions"><button class="btn-open" id="inboxBackBtn" type="button">← Back to Inbox</button></div>
-              </div>
-            </div>
-            <div class="section">
-              <h3>Help &amp; Support</h3>
-              <p class="section-note">Users ki help requests — naam, topic, time aur status. Kisi request par tap karein, poori chat dekhein aur wahin se jawab bhejein. Open count sirf Open requests ka hai (Replied open nahi hai).</p>
-              <p class="section-note" id="supportOpenCount"></p>
-              <div id="supportList"></div>
-              <div id="supportThreadBox" style="display:none">
-                <div class="chat-head"><span id="supportThreadTitle">Support chat</span><span class="deal-status" id="supportThreadStatus"></span></div>
-                <div id="supportMessages" class="chat-messages"></div>
-                <div class="chat-input-row">
-                  <input id="supportReplyInput" type="text" placeholder="Reply to user…" autocomplete="off" />
-                  <button class="btn-open btn-send" id="supportSendBtn" type="button">Send</button>
-                </div>
-                <div class="deal-actions">
-                  <button class="btn-open" id="supportResolveBtn" type="button">Mark Resolved</button>
-                  <button class="btn-open" id="supportBackBtn" type="button">← Back to Help &amp; Support</button>
-                </div>
-                <div class="deal-result" id="supportThreadResult" aria-live="polite"></div>
               </div>
             </div>
             <div class="section">
@@ -928,6 +993,39 @@
             </div>
           </div>
 
+          <div class="view" id="view-support">
+            <div class="inner-head"><button type="button" class="back-btn" data-back="chats" aria-label="Back to Chats">←</button><h2>Help Support</h2></div>
+            <!-- v1.4.17 — Help & Support is its OWN full inner screen now
+                 (opened from the Help Support row at the top of Chats).
+                 Section 1: users ki help requests. Section 2: Reports —
+                 system problems / reports (check-expired etc.) arrive here
+                 as plain rows, NOT as red boxes on the main screen. -->
+            <div class="section">
+              <h3>Help requests</h3>
+              <p class="section-note">Users ki help requests — naam, topic, time aur status. Kisi request par tap karein, poori chat dekhein aur wahin se jawab bhejein. Open count sirf Open requests ka hai (Replied open nahi hai).</p>
+              <p class="section-note" id="supportOpenCount"></p>
+              <div id="supportList"></div>
+              <div id="supportThreadBox" style="display:none">
+                <div class="chat-head"><span id="supportThreadTitle">Support chat</span><span class="deal-status" id="supportThreadStatus"></span></div>
+                <div id="supportMessages" class="chat-messages"></div>
+                <div class="chat-input-row">
+                  <input id="supportReplyInput" type="text" placeholder="Reply to user…" autocomplete="off" />
+                  <button class="btn-open btn-send" id="supportSendBtn" type="button">Send</button>
+                </div>
+                <div class="deal-actions">
+                  <button class="btn-open" id="supportResolveBtn" type="button">Mark Resolved</button>
+                  <button class="btn-open" id="supportBackBtn" type="button">← Back to Help &amp; Support</button>
+                </div>
+                <div class="deal-result" id="supportThreadResult" aria-live="polite"></div>
+              </div>
+            </div>
+            <div class="section">
+              <h3>Reports</h3>
+              <p class="section-note">Reports aur system problems yahan aati hain — jaise deal ka time khatam ho gaya aur buyer ne na Confirm kiya na Dispute. Koi report ho to us par tap karke theek karein.</p>
+              <div id="reportsList"></div>
+            </div>
+          </div>
+
           <div class="view" id="view-deals">
             <div class="inner-head"><button type="button" class="back-btn" data-back="main" aria-label="Back">←</button><h2>Deals</h2></div>
             <div class="section">
@@ -935,6 +1033,19 @@
               <p class="section-note">Sirf history — kis ne deal ki, kya tha, kitne ki, kab, kya hua. Is screen se koi Confirm / Release / Refund nahi hota — woh sab Approval screen se hota hai.</p>
               <div id="dealsSummary"></div>
               <div id="dealsViewList"></div>
+              <!-- v1.4.17 — WIPE DEMO DEALS + CHATS (user order 5 Dec 2026
+                   ~21:29 PKT): clears ALL deals + chats/messages so the
+                   app looks fresh like a new user. SIGN-UPS STAY — user
+                   accounts are NEVER deleted. Owner PIN is already entered
+                   for this panel session; two confirms before it runs. -->
+              <div class="section" style="margin-top:18px">
+                <h3>Admin maintenance</h3>
+                <p class="section-note">Demo deals aur chats saaf karein — saare deals aur unke messages wipe ho jayenge, accounts (sign-ups) wahi rahenge.</p>
+                <div class="deal-actions">
+                  <button class="btn-refund" id="wipeDemosBtn" type="button">🗑 Wipe demo deals &amp; chats (accounts stay)</button>
+                </div>
+                <div class="deal-result" id="wipeDemosResult" aria-live="polite"></div>
+              </div>
             </div>
           </div>
         </div>
@@ -1011,7 +1122,12 @@
         var cacheInboxThreads = [];
         var openInboxDealId = null;
         var _pollTimer = null;
-        var problemsBox = null;
+        /* v1.4.17 — the red problem boxes are GONE from the main screen
+           (user order 5 Dec 2026 ~21:13 PKT). Problems are only cached
+           here and shown as plain rows under Chats → Help & Support →
+           Reports (renderReports). Nothing is shown in red anywhere. */
+        var cacheProblems = [];
+        var problemsDown = false;
         var cacheUsers = [];
         var cacheDeals = [];
         var cacheDealsByUser = [];
@@ -1037,21 +1153,64 @@
            screen (back arrow returns to main). No tabs row any more. */
         function showView(name) {
           closeDirectChat();
-          ["main", "users", "approval", "chats", "deals"].forEach(function (v) {
+          ["main", "users", "approval", "chats", "deals", "support"].forEach(function (v) {
             var el = document.getElementById("view-" + v);
             if (el) el.classList.toggle("show", v === name);
           });
+          /* v1.4.17 — inner screens are FULL screens: while any inner
+             view is open, the panel title / PIN form / status area are
+             hidden (body.inner-open CSS), so nothing shows "below" on
+             the main screen any more. */
+          document.body.classList.toggle("inner-open", name !== "main");
+          window.scrollTo(0, 0);
           if (name === "chats") loadInboxThreads();
           if (name === "approval") refreshApprovalLists();
           if (name === "deals") renderDeals(cacheDeals, dealsViewList);
           if (name === "users") renderUsersView(cacheUsers);
+          if (name === "support") { loadSupport(); renderReports(); }
         }
         document.getElementById("boxUsers").addEventListener("click", function () { showView("users"); });
         document.getElementById("boxApproval").addEventListener("click", function () { showView("approval"); });
         document.getElementById("boxChats").addEventListener("click", function () { showView("chats"); });
         document.getElementById("boxDeals").addEventListener("click", function () { showView("deals"); });
+        document.getElementById("helpSupportRow").addEventListener("click", function () { showView("support"); });
         document.querySelectorAll("[data-back]").forEach(function (b) {
-          b.addEventListener("click", function () { showView(b.getAttribute("data-back")); });
+          b.addEventListener("click", function () {
+            var dest = b.getAttribute("data-back");
+            if (dest === "approval-list") { closeApprovalDetail(); return; }
+            showView(dest);
+          });
+        });
+
+        /* v1.4.17 — WIPE DEMO DEALS + CHATS (user order 5 Dec 2026 ~21:29
+           PKT): two confirms, then /api/adminwipedemos with the Owner
+           PIN already entered for this panel session. Accounts
+           (sign-ups) are NEVER deleted — only deals + messages. */
+        document.getElementById("wipeDemosBtn").addEventListener("click", function () {
+          var btn = document.getElementById("wipeDemosBtn");
+          var result = document.getElementById("wipeDemosResult");
+          if (!ownerPin) { result.className = "deal-result show err"; result.textContent = "Enter the Owner PIN above and tap Open first."; return; }
+          if (!window.confirm("Saare deals aur chats WIPE kar doon? Accounts (sign-ups) REHNE wale hain — sirf deals aur messages delete honge.")) return;
+          if (!window.confirm("Pakka? Ye wapas nahi hoga — TD-269518, TD-225086, TD-654668 aur baaki saare demo deals/chats delete ho jayenge.")) return;
+          btn.disabled = true;
+          result.className = "deal-result show";
+          result.textContent = "Wiping…";
+          postJson("/api/adminwipedemos", { ownerPin: ownerPin }).then(function (r) {
+            btn.disabled = false;
+            if (!r.ok || !r.data || !r.data.ok) {
+              result.className = "deal-result show err";
+              var m = r.data && (r.data.error || r.data.message);
+              result.textContent = m ? String(m) : REACH_ERROR;
+              return;
+            }
+            result.className = "deal-result show ok";
+            result.textContent = "Wipe ho gaya — " + (r.data.dealsRemoved || 0) + " deals aur " + (r.data.chatsRemoved || 0) + " chats delete. " + (r.data.usersKept || 0) + " accounts wahi hain.";
+            loadPanel(false);
+          }).catch(function () {
+            btn.disabled = false;
+            result.className = "deal-result show err";
+            result.textContent = REACH_ERROR;
+          });
         });
 
         function avatarInitial(name) { return (name || "?").trim().charAt(0).toUpperCase() || "?"; }
@@ -1154,15 +1313,28 @@
           if (pm === "Easypaisa" || pm === "JazzCash") return "Seller ko bhejein (" + pm + "): " + (pd.accountNumber || "—") + " • " + (pd.holderName || "");
           return null;
         }
+        /* v1.4.17 — Completed pill is GREEN everywhere (user re-confirmed
+           5 Dec 2026 ~21:28 PKT): Done → green, Cancelled/Refunded → grey,
+           Expired → red. Same rule as the app My Chats pill. */
+        function dealStatusClass(st) {
+          if (st === "done") return "st-done";
+          if (st === "cancelled" || st === "refunded") return "st-cancelled";
+          if (st === "expired") return "st-expired";
+          return "";
+        }
         function renderDeals(deals, targetEl) {
           var host = targetEl || dealsViewList;
           host.innerHTML = "";
           var list = Array.isArray(deals) ? deals : [];
-          /* Profit summary — only on the Deals inner screen host. */
+          /* Profit summary — only on the Deals inner screen host.
+             v1.4.17 — THREE boxes only (approved demo): Total deals done,
+             Cancelled, Profit (5% fee). Cancelled counts cancelled +
+             refunded ONLY (expired is shown separately in the rows, not
+             counted as cancelled — demo: 3 total, 1 cancelled, Rs. 50). */
           if (host === dealsViewList) {
             var sum = document.getElementById("dealsSummary");
             if (sum) {
-              var total = 0, profit = 0, done = 0, prog = 0, canc = 0;
+              var total = 0, profit = 0, canc = 0;
               var totalUsd = 0, profitUsd = 0;
               list.forEach(function (d) {
                 var amt = Number(d.price || d.amount || 0) || 0;
@@ -1176,18 +1348,13 @@
                    pending) = zero. Demo: Rs. 2,000 total, Rs. 50 profit
                    (one approved deal, one cancelled deal). */
                 if (d.status === "admin-approved" || d.status === "buyer-confirmed" || d.status === "done") { if (cur === "USD") profitUsd += fee; else profit += fee; }
-                if (d.status === "done") done++;
-                else if (d.status === "cancelled" || d.status === "refunded" || d.status === "expired") canc++;
-                else prog++;
+                if (d.status === "cancelled" || d.status === "refunded") canc++;
               });
               sum.innerHTML =
                 '<div class="profit-grid">' +
-                '<div class="pg-cell"><div class="pg-num">' + list.length + '</div><div class="pg-lbl">Total deals</div></div>' +
-                '<div class="pg-cell"><div class="pg-num">Rs. ' + total.toLocaleString("en-PK") + (totalUsd ? '<br />USD ' + totalUsd.toLocaleString("en-PK") : '') + '</div><div class="pg-lbl">Total amount</div></div>' +
-                '<div class="pg-cell profit"><div class="pg-num">Rs. ' + profit.toLocaleString("en-PK") + (profitUsd ? '<br />USD ' + profitUsd.toLocaleString("en-PK") : '') + '</div><div class="pg-lbl">Profit (5% fee)</div></div>' +
-                '<div class="pg-cell"><div class="pg-num">' + done + '</div><div class="pg-lbl">Completed</div></div>' +
-                '<div class="pg-cell"><div class="pg-num">' + prog + '</div><div class="pg-lbl">In progress</div></div>' +
+                '<div class="pg-cell"><div class="pg-num">' + list.length + '</div><div class="pg-lbl">Total deals done</div></div>' +
                 '<div class="pg-cell"><div class="pg-num">' + canc + '</div><div class="pg-lbl">Cancelled</div></div>' +
+                '<div class="pg-cell profit"><div class="pg-num">Rs. ' + profit.toLocaleString("en-PK") + (profitUsd ? '<br />USD ' + profitUsd.toLocaleString("en-PK") : '') + '</div><div class="pg-lbl">Profit (5% fee)</div></div>' +
                 '</div>';
             }
           }
@@ -1226,7 +1393,7 @@
             meta.textContent = parts.join("  •  ");
             if (parts.length) card.appendChild(meta);
             var badge = document.createElement("span");
-            badge.className = "deal-status";
+            badge.className = "deal-status " + dealStatusClass(d.status);
             badge.textContent = dealStatusLabel(d.status);
             card.appendChild(badge);
             var out = document.createElement("p");
@@ -1252,17 +1419,22 @@
           });
         }, 1000);
 
-        function renderApprovals(approvals) {
-          approvalsList.innerHTML = "";
-          if (!Array.isArray(approvals) || approvals.length === 0) {
-            var empty = document.createElement("div");
-            empty.className = "empty";
-            empty.textContent = "No payment waiting for approval right now.";
-            approvalsList.appendChild(empty);
-            return;
-          }
-          approvals.forEach(function (d) {
-            if (!d || typeof d !== "object") return;
+        /* v1.4.17 — TWO LEVELS (user correction 5 Dec 2026 ~21:23 PKT):
+           the list shows ONE ROW per approval (NAME on the box, MOBILE
+           NUMBER below it, Approve + Reject in front, right side). Tap a
+           row → openApprovalDetail shows the FULL detail card (built by
+           buildApprovalCard, unchanged from the v1.4.16 card: Deal Code,
+           buyer/seller, amount, fee 5%, total, method, sender name/number,
+           screenshot, Approve / Reject / Return-to-Sender). Big cards
+           never show directly in the list. */
+        function approvalRowName(d) {
+          return pickText(d, ["buyerName", "buyer", "buyerEmail"]) || "—";
+        }
+        function approvalRowMobile(d) {
+          var s = d.paymentSender || {};
+          return s.account || s.mobile || s.number || ("Deal " + (pickText(d, ["dealCode"]) || dealIdOf(d) || ""));
+        }
+        function buildApprovalCard(d) {
             var card = document.createElement("div");
             card.className = "deal-card";
             var title = document.createElement("p");
@@ -1355,8 +1527,76 @@
             actions.appendChild(btnReturn);
             card.appendChild(actions);
             card.appendChild(result);
-            approvalsList.appendChild(card);
+            return card;
+        }
+        function renderApprovals(approvals) {
+          approvalsList.innerHTML = "";
+          if (!Array.isArray(approvals) || approvals.length === 0) {
+            var empty = document.createElement("div");
+            empty.className = "empty";
+            empty.textContent = "No payment waiting for approval right now.";
+            approvalsList.appendChild(empty);
+            return;
+          }
+          approvals.forEach(function (d) {
+            if (!d || typeof d !== "object") return;
+            var row = document.createElement("div");
+            row.className = "approval-row";
+            var who = document.createElement("div");
+            who.className = "a-who";
+            var nm = document.createElement("div");
+            nm.className = "a-name";
+            nm.textContent = approvalRowName(d);
+            var mo = document.createElement("div");
+            mo.className = "a-mobile";
+            mo.textContent = approvalRowMobile(d);
+            who.appendChild(nm); who.appendChild(mo);
+            row.appendChild(who);
+            var result = document.createElement("div");
+            result.className = "deal-result";
+            result.setAttribute("aria-live", "polite");
+            var acts = document.createElement("div");
+            acts.className = "a-actions";
+            var btnApprove = document.createElement("button");
+            btnApprove.type = "button";
+            btnApprove.className = "btn-approve";
+            btnApprove.textContent = "Approve";
+            var btnReject = document.createElement("button");
+            btnReject.type = "button";
+            btnReject.className = "btn-reject";
+            btnReject.textContent = "Reject";
+            btnApprove.addEventListener("click", function (ev) {
+              ev.stopPropagation();
+              runApprovalAction(d, "approve", result, [btnApprove, btnReject]);
+            });
+            btnReject.addEventListener("click", function (ev) {
+              ev.stopPropagation();
+              openRejectReason(d, "reject", result, [btnApprove, btnReject]);
+            });
+            acts.appendChild(btnApprove);
+            acts.appendChild(btnReject);
+            row.appendChild(acts);
+            row.appendChild(result);
+            row.addEventListener("click", function () { openApprovalDetail(d); });
+            approvalsList.appendChild(row);
           });
+        }
+        var openApprovalDealId = null;
+        function openApprovalDetail(d) {
+          openApprovalDealId = dealIdOf(d);
+          document.getElementById("approvalListWrap").style.display = "none";
+          var box = document.getElementById("approvalDetailBox");
+          box.style.display = "block";
+          var host = document.getElementById("approvalDetailContent");
+          host.innerHTML = "";
+          host.appendChild(buildApprovalCard(d));
+          window.scrollTo(0, 0);
+        }
+        function closeApprovalDetail() {
+          openApprovalDealId = null;
+          document.getElementById("approvalDetailBox").style.display = "none";
+          document.getElementById("approvalListWrap").style.display = "block";
+          renderApprovals(cacheApprovals);
         }
 
         /* v1.4.16 — Approval screen section (b): buyer confirmed receipt.
@@ -1370,6 +1610,17 @@
           renderBuyerConfirmed(cacheDeals);
           renderCancelRequests(cacheDeals);
           updateApprovalCount();
+          /* v1.4.17 — if a detail card is open, keep it fresh from the
+             cache; if the deal left pending-approval (approved / rejected
+             / returned) the detail closes back to the list. */
+          if (openApprovalDealId) {
+            var still = (cacheApprovals || []).find(function (x) { return dealIdOf(x) === openApprovalDealId; });
+            if (!still) { closeApprovalDetail(); }
+            else {
+              var host = document.getElementById("approvalDetailContent");
+              if (host) { host.innerHTML = ""; host.appendChild(buildApprovalCard(still)); }
+            }
+          }
         }
         /* v1.4.16: the Approval box counts everything waiting for the
            admin in the Approval screen: payment approvals + buyer
@@ -1569,7 +1820,7 @@
         }
         function currentView() {
           var found = "main";
-          ["main", "users", "approval", "chats", "deals"].forEach(function (v) {
+          ["main", "users", "approval", "chats", "deals", "support"].forEach(function (v) {
             var el = document.getElementById("view-" + v);
             if (el && el.classList.contains("show")) found = v;
           });
@@ -1959,33 +2210,79 @@
           });
         });
 
+        /* v1.4.17 — Users inner (approved demo): each user is a card
+           with Chat + Block buttons IN FRONT of the name. Tap the card
+           itself → openUserDetail (profile + Chat with user +
+           Block/Unblock). Block logic lives in doBlockUser so the row
+           button and the detail button behave the same. */
+        function doBlockUser(u, btn, resultEl) {
+          if (!u.blocked && !window.confirm("Is user ko block karna hai? Blocked user deal nahi bana sakta aur message nahi bhej sakta.")) return;
+          btn.disabled = true;
+          postJson("/api/adminblockuser", { ownerPin: ownerPin, userId: u.id, blocked: u.blocked ? 0 : 1 }).then(function (r) {
+            btn.disabled = false;
+            if (!r.ok || !r.data || !r.data.ok) {
+              resultEl.className = "deal-result show err";
+              var m = r.data && (r.data.error || r.data.message);
+              resultEl.textContent = m ? String(m) : "Please try again.";
+              return;
+            }
+            resultEl.className = "deal-result show ok";
+            resultEl.textContent = r.data.user.blocked ? "User blocked — ab ye deal nahi bana sakta aur message nahi bhej sakta." : "User unblocked.";
+            loadPanel(false);
+          }).catch(function () {
+            btn.disabled = false;
+            resultEl.className = "deal-result show err";
+            resultEl.textContent = REACH_ERROR;
+          });
+        }
         function renderUsersView(users) {
           usersViewList.innerHTML = "";
-          if (!Array.isArray(users) || users.length === 0) {
+          var list = Array.isArray(users) ? users : [];
+          var note = document.getElementById("usersCountNote");
+          if (note) note.textContent = list.length + " verified user" + (list.length === 1 ? "" : "s") + " — kisi user par tap karein, profile khulegi. Blocked user deal nahi bana sakta aur message nahi bhej sakta.";
+          if (list.length === 0) {
             var empty = document.createElement("div");
             empty.className = "empty";
             empty.textContent = "No users yet.";
             usersViewList.appendChild(empty);
             return;
           }
-          users.forEach(function (u) {
-            var row = document.createElement("button");
-            row.type = "button";
-            row.className = "direct-item";
+          list.forEach(function (u) {
+            var card = document.createElement("div");
+            card.className = "user-card";
+            var main = document.createElement("div");
+            main.className = "u-main";
             var av = document.createElement("span");
             av.className = "avatar";
             av.textContent = avatarInitial(u.fullName);
-            var body = document.createElement("span");
+            var who = document.createElement("div");
+            who.className = "u-who";
             var title = document.createElement("div");
-            title.className = "c-title";
-            title.textContent = u.fullName || "—";
+            title.className = "u-name";
+            title.textContent = (u.fullName || "—") + (u.emailVerified ? "  ✓ Verified" : "") + (u.blocked ? "  •  Blocked" : "");
             var sub = document.createElement("div");
-            sub.className = "c-sub";
-            sub.textContent = (u.email || "") + (u.emailVerified ? "  •  Verified" : "  •  Not verified") + (u.blocked ? "  •  Blocked" : "");
-            body.appendChild(title); body.appendChild(sub);
-            row.appendChild(av); row.appendChild(body);
-            row.addEventListener("click", function () { openUserDetail(u.id); });
-            usersViewList.appendChild(row);
+            sub.className = "u-sub";
+            sub.textContent = "Joined " + (u.createdAt ? new Date(u.createdAt).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "—") + " • Active now";
+            who.appendChild(title); who.appendChild(sub);
+            main.appendChild(av); main.appendChild(who);
+            main.addEventListener("click", function () { openUserDetail(u.id); });
+            card.appendChild(main);
+            var acts = document.createElement("div");
+            acts.className = "u-actions";
+            var btnChat = document.createElement("button");
+            btnChat.type = "button"; btnChat.className = "btn-confirm"; btnChat.textContent = "Chat";
+            btnChat.addEventListener("click", function () { showView("chats"); openDirectChat(u.id); });
+            var btnBlock = document.createElement("button");
+            btnBlock.type = "button";
+            btnBlock.className = u.blocked ? "btn-unblock" : "btn-block";
+            btnBlock.textContent = u.blocked ? "Unblock" : "Block";
+            var result = document.createElement("div");
+            result.className = "deal-result"; result.setAttribute("aria-live", "polite");
+            btnBlock.addEventListener("click", function () { doBlockUser(u, btnBlock, result); });
+            acts.appendChild(btnChat); acts.appendChild(btnBlock);
+            card.appendChild(acts);
+            card.appendChild(result);
+            usersViewList.appendChild(card);
           });
         }
 
@@ -2003,7 +2300,7 @@
           if (u.blocked) { var b = document.createElement("span"); b.className = "blocked-badge"; b.textContent = "Blocked"; name.appendChild(b); }
           var meta = document.createElement("div");
           meta.className = "s-meta";
-          meta.textContent = "Email: " + (u.email || "—") + "  •  " + (u.emailVerified ? "Verified" : "Not verified") +
+          meta.textContent = "Email: " + (u.email || "—") + (u.mobile ? "  •  Mobile: " + u.mobile : "") + "  •  " + (u.emailVerified ? "Verified" : "Not verified") +
             (summary ? "  •  Deals: " + summary.totalDeals + " (Done " + summary.done + ", Refunded " + summary.refunded + ")" : "");
           var result = document.createElement("div");
           result.className = "deal-result"; result.setAttribute("aria-live", "polite");
@@ -2016,26 +2313,7 @@
           btnBlock.type = "button";
           btnBlock.className = u.blocked ? "btn-unblock" : "btn-block";
           btnBlock.textContent = u.blocked ? "Unblock user" : "Block user";
-          btnBlock.addEventListener("click", function () {
-            if (!u.blocked && !window.confirm("Is user ko block karna hai? Blocked user deal nahi bana sakta aur message nahi bhej sakta.")) return;
-            btnBlock.disabled = true;
-            postJson("/api/adminblockuser", { ownerPin: ownerPin, userId: userId, blocked: u.blocked ? 0 : 1 }).then(function (r) {
-              btnBlock.disabled = false;
-              if (!r.ok || !r.data || !r.data.ok) {
-                result.className = "deal-result show err";
-                var m = r.data && (r.data.error || r.data.message);
-                result.textContent = m ? String(m) : "Please try again.";
-                return;
-              }
-              result.className = "deal-result show ok";
-              result.textContent = r.data.user.blocked ? "User blocked — ab ye deal nahi bana sakta aur message nahi bhej sakta." : "User unblocked.";
-              loadPanel(false);
-            }).catch(function () {
-              btnBlock.disabled = false;
-              result.className = "deal-result show err";
-              result.textContent = REACH_ERROR;
-            });
-          });
+          btnBlock.addEventListener("click", function () { doBlockUser(u, btnBlock, result); });
           actions.appendChild(btnChat); actions.appendChild(btnBlock);
           box.appendChild(name); box.appendChild(meta); box.appendChild(actions); box.appendChild(result);
           userDetailBox.appendChild(box);
@@ -2056,46 +2334,54 @@
           });
         }
 
-        /* v1.4.16: the green "Connected" bar is GONE. Only red problem
-           alerts show (v1.4.9 live feed): if the server is down or any
-           problem exists, it shows in red here. No green box when all is
-           well — the panel just shows the 4 boxes. */
-        function renderProblems(problems, down) {
-          if (!problemsBox) { problemsBox = document.getElementById("problemsBox"); }
-          if (!problemsBox) return;
-          problemsBox.innerHTML = "";
-          if (down) {
-            problemsBox.style.display = "block";
-            var row0 = document.createElement("div");
-            row0.className = "problem-row";
-            var b0 = document.createElement("b");
-            b0.textContent = "⛔ Server nahi mil raha";
-            row0.appendChild(b0);
-            var t0 = document.createElement("div");
-            t0.textContent = "Panel live nahi hai. Connection ya server check karein.";
-            row0.appendChild(t0);
-            problemsBox.appendChild(row0);
+        /* v1.4.17 — the red problem system is GONE from the main screen
+           (user order 5 Dec 2026 ~21:13 PKT — supersedes the v1.4.9 rule
+           that problems show in red on the panel). Problems are only
+           CACHED here (setProblems) and shown as plain rows under
+           Chats → Help & Support → Reports (renderReports). The
+           underlying deal logic is untouched: TD-225086 (deal time ended,
+           buyer neither Confirmed nor Disputed, payment held, no
+           auto-release) still waits for his expiry decision — only the
+           red display was removed. */
+        function setProblems(problems, down) {
+          cacheProblems = Array.isArray(problems) ? problems : [];
+          problemsDown = !!down;
+          renderReports();
+        }
+        function renderReports() {
+          var host = document.getElementById("reportsList");
+          if (!host) return;
+          host.innerHTML = "";
+          if (problemsDown) {
+            var down = document.createElement("div");
+            down.className = "report-row";
+            var db = document.createElement("b");
+            db.textContent = "Server nahi mil raha";
+            down.appendChild(db);
+            var dt = document.createElement("div");
+            dt.textContent = "Panel live nahi hai. Connection ya server check karein.";
+            down.appendChild(dt);
+            host.appendChild(down);
             return;
           }
-          var list = Array.isArray(problems) ? problems : [];
-          if (list.length === 0) { problemsBox.style.display = "none"; return; }
-          var errs = list.filter(function (x) { return x.severity !== "warning"; }).length;
-          var head = document.createElement("div");
-          head.className = "problem-row";
-          var hb = document.createElement("b");
-          hb.textContent = "⛔ Problem hai — " + list.length + " masla" + (list.length > 1 ? "y" : "") + " mila" + (errs ? " (" + errs + " zaroori)" : "");
-          head.appendChild(hb);
-          problemsBox.appendChild(head);
-          list.forEach(function (pr) {
+          if (!cacheProblems.length) {
+            var empty = document.createElement("div");
+            empty.className = "empty";
+            empty.textContent = "Koi report nahi hai.";
+            host.appendChild(empty);
+            return;
+          }
+          cacheProblems.forEach(function (pr) {
             var row = document.createElement("div");
-            row.className = "problem-row" + (pr.severity === "warning" ? " warn" : "");
+            row.className = "report-row";
             var b = document.createElement("b");
-            b.textContent = (pr.severity === "warning" ? "⚠ " : "⛔ ") + (pr.kind || "masla");
+            b.textContent = (pr.kind || "masla");
             row.appendChild(b);
             var t = document.createElement("div");
             t.textContent = pr.message || "";
             row.appendChild(t);
             if (pr.dealCode) { var dc = document.createElement("div"); dc.className = "p-deal"; dc.textContent = "Deal " + pr.dealCode; row.appendChild(dc); }
+            if (pr.at) { var at = document.createElement("div"); at.className = "p-deal"; at.textContent = new Date(pr.at).toLocaleString(); row.appendChild(at); }
             if (pr.issueId) {
               var rb = document.createElement("button");
               rb.type = "button"; rb.className = "btn-open"; rb.textContent = "✓ Theek ho gaya — Resolve";
@@ -2105,17 +2391,16 @@
               });
               row.appendChild(rb);
             }
-            problemsBox.appendChild(row);
+            host.appendChild(row);
           });
-          problemsBox.style.display = "block";
         }
         function pollProblems() {
           if (!ownerPin) return Promise.resolve();
           return postJson("/api/adminproblems", { ownerPin: ownerPin }).then(function (r) {
-            if (!r.ok || !r.data || !r.data.ok) { renderProblems(null, true); return; }
-            renderProblems(r.data.problems || [], false);
+            if (!r.ok || !r.data || !r.data.ok) { setProblems(null, true); return; }
+            setProblems(r.data.problems || [], false);
             if (r.data.counts) setCounts(r.data.counts);
-          }).catch(function () { renderProblems(null, true); });
+          }).catch(function () { setProblems(null, true); });
         }
         function startProblemPolling() {
           if (_pollTimer) return;
@@ -2123,7 +2408,8 @@
             pollProblems();
             refreshLists();
             if (currentView() === "chats" && !openInboxDealId) loadInboxThreads();
-            if (currentView() === "chats" && !openSupportRequestId) loadSupport();
+            if (currentView() === "support" && !openSupportRequestId) loadSupport();
+            if (currentView() === "support") renderReports();
           }, 10000);
         }
 
@@ -2332,7 +2618,19 @@
             host.appendChild(empty);
             return;
           }
-          threads.forEach(function (d) {
+          /* v1.4.17 — CHAT LIST ORDER (user order 5 Dec 2026 ~21:29 PKT):
+             completed deals go to the BOTTOM of the list; active / new
+             deals stay on top. Within each group, newest first. Same
+             rule as the app My Chats list. */
+          var sorted = (Array.isArray(threads) ? threads : []).slice().sort(function (a, b) {
+            var ac = (a && a.status === "done") ? 1 : 0;
+            var bc = (b && b.status === "done") ? 1 : 0;
+            if (ac !== bc) return ac - bc;
+            var at = (a && (a.updatedAt || a.createdAt)) || 0;
+            var bt = (b && (b.updatedAt || b.createdAt)) || 0;
+            return bt - at;
+          });
+          sorted.forEach(function (d) {
             var row = document.createElement("div");
             row.className = "inbox-row";
             var av = document.createElement("div");
@@ -2524,6 +2822,7 @@
               if (stats.status === 401 || stats.status === 403 || list.status === 401 || list.status === 403) {
                 show(errorMsg, "Owner PIN ghalat hai — PIN dobara check karke likhein.");
                 dashboard.classList.remove("show");
+                document.body.classList.remove("pin-done");
                 renderApprovals(null);
                 renderDisputes(null);
                 renderDeals(null, dealsViewList);
@@ -2540,12 +2839,16 @@
               if (coreErr) {
                 show(errorMsg, /pin/i.test(coreErr) ? "Owner PIN ghalat hai — PIN dobara check karke likhein." : coreErr);
                 dashboard.classList.remove("show");
+                document.body.classList.remove("pin-done");
                 renderApprovals(null);
                 renderDisputes(null);
                 renderDeals(null, dealsViewList);
                 return;
               }
 
+              /* v1.4.17 — PIN accepted: the PIN form stays hidden (the
+                 demo main screen shows only the title + 4 boxes). */
+              document.body.classList.add("pin-done");
               if (stats.ok && stats.data) setCounts(stats.data);
 
               var users = null;
@@ -2581,10 +2884,10 @@
                 // v1.4.9 live-attach: problems only (red). The green
                 // Connected box is gone in v1.4.16. Polls every 10s.
                 if (problemsRes && problemsRes.ok && problemsRes.data && problemsRes.data.ok) {
-                  renderProblems(problemsRes.data.problems || [], false);
+                  setProblems(problemsRes.data.problems || [], false);
                   if (problemsRes.data.counts) setCounts(problemsRes.data.counts);
                 } else if (problemsRes) {
-                  renderProblems(null, true);
+                  setProblems(null, true);
                 }
                 updateApprovalCount();
                 var threads = (threadsRes && threadsRes.ok && threadsRes.data && Array.isArray(threadsRes.data.threads)) ? threadsRes.data.threads : [];
@@ -2604,7 +2907,8 @@
             .catch(function () {
               hide(infoMsg);
               dashboard.classList.remove("show");
-              renderProblems(null, true);
+              setProblems(null, true);
+              document.body.classList.remove("pin-done");
               showUnreachable();
             })
             .then(function () {
