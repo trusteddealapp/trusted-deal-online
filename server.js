@@ -23,16 +23,16 @@ const ALLOW_TEST_OTP = process.env.ALLOW_TEST_OTP === '1';
 const OTP_MINUTES = 10; // code valid 10 min; the 60-sec resend TIMER is client-side
 const OTP_RESEND_SECONDS = 60; // server also refuses a resend inside 60 sec
 const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
-const DEAL_CODE_EXPIRY_MS = 12 * 60 * 60 * 1000;
-const APPROVAL_WINDOW_MS = 15 * 60 * 1000;
-const PAYMENT_WINDOW_MS = 15 * 60 * 1000; // LOCKED 5 Dec 2026 (v1.4.9, buyer-timer demo): buyer has 1 to 15 MINUTES from JOINING to send the payment and press 'I Sent the Payment — Confirm'. Window starts at join (buyerJoinedAt). After expiry the payment report is refused — buyer must re-join (fresh 15 min) or get a new code from the seller. // LOCKED 5 Dec 2026 (v1.4.9): approval window is 15 MINUTES, starting the moment the buyer clicks 'I Sent the Payment'. Approve any time inside it (5 sec / 10 sec / 1 min / 2 min) — deal starts immediately. If it expires unapproved, deal goes back to negotiating; never auto-approve, never auto-release.
-const PAYMENT_METHODS = ['Easypaisa', 'JazzCash', 'Binance', 'Payoneer', 'Perfect Money', 'Bank Transfer']; // NO PayPal — user removed it (no service). // LOCKED 5 Dec 2026 (Mister Ibrahim, voice call): Deal Code / Deal ID expires 12 HOURS after the seller creates the deal — ONLY while the buyer has not yet joined/paid. Once the buyer joins and pays, the code timer no longer applies; the deal's own timer (1h-30d, seller-chosen) runs instead.
+const DEAL_CODE_EXPIRY_MS = 1 * 60 * 60 * 1000; // v1.4.14: code 1 HOUR (user order 5 Dec ~17:44 PKT — the old longer wait was too long in a deal)
+const APPROVAL_WINDOW_MS = 60 * 60 * 1000; // v1.4.13: 1 HOUR (user order 5 Dec ~17:15 PKT) — Admin has 1 hour to approve after buyer submits; early approve still starts the deal at once.
+const PAYMENT_WINDOW_MS = 60 * 60 * 1000; // LOCKED 5 Dec 2026 (v1.4.9, buyer-timer demo): buyer has 1 HOUR from JOINING to send the payment and press 'I Sent the Payment — Confirm'. Window starts at join (buyerJoinedAt). v1.4.14: after expiry the deal AUTO-CANCELS (expirePaymentWindow) — no re-join refresh. // LOCKED 5 Dec 2026 (v1.4.9): approval window is 1 HOUR (v1.4.13), starting the moment the buyer clicks 'I Sent the Payment'. Approve any time inside it (5 sec / 10 sec / 1 min / 2 min) — deal starts immediately. If it expires unapproved, deal goes back to negotiating; never auto-approve, never auto-release.
+const PAYMENT_METHODS = ['Easypaisa', 'JazzCash', 'Binance', 'Payoneer', 'Perfect Money', 'Bank Transfer']; // NO PayPal — user removed it (no service). // LOCKED 5 Dec 2026 (Mister Ibrahim, voice call; v1.4.14: 1 HOUR): Deal Code / Deal ID expires 1 HOUR after the seller creates the deal — ONLY while the buyer has not yet joined. Once the buyer joins, the code timer is gone; the 1-hour payment timer runs instead.
 const AUTO_RELEASE_AFTER_7_DAYS = process.env.AUTO_RELEASE_AFTER_7_DAYS === '1'; // default OFF — needs Mister Ibrahim's decision
 const OWNER_PIN = process.env.OWNER_PIN || '';
 // App version the server expects (v1.4.9). The panel flags any account
 // whose app reports an older versionCode via /api/mydeals.
-const SERVER_APP_VERSION_CODE = 14;
-const SERVER_APP_VERSION_NAME = '1.4.9';
+const SERVER_APP_VERSION_CODE = 19; /* v1.4.14: matches app versionCode 19 */
+const SERVER_APP_VERSION_NAME = '1.4.14';
 
 const DEFAULT_SETTINGS = { appName: 'Trusted Deal', appEmail: '', currency: 'PKR' };
 // Normalises a partial/empty db.json (e.g. the repo's `{}` seed): every missing
@@ -122,16 +122,17 @@ function blockedCheck(me) {
   return null;
 }
 // ---------- Payment sender = buyer's OWN account (v1.4.8, LOCKED 5 Dec 2026) ----------
-// Payment must come from the buyer's own account (same name/mobile as the
-// buyer on that deal). A payment from any other person's account is NOT
+// Payment must come from the buyer's own account (same NAME as the
+// buyer on that deal; v1.4.12 name-only — the number can differ). A payment from any other person's account is NOT
 // accepted, the deal is NOT started on it, and it must be RETURNED to the
 // SAME account it came from. Only an own-account payment makes the deal.
 function normNameMatch(s) { return String(s || '').toLowerCase().replace(/[^a-z ]/g, ' ').replace(/\s+/g, ' ').trim(); }
 function digitsLast10(s) { const d = String(s || '').replace(/\D/g, ''); return d.length > 10 ? d.slice(-10) : d; }
+/* v1.4.12 NAME-ONLY matching: sender NAME must match the buyer's sign-up
+   NIC name. The account/mobile number CAN differ (0310 Easypaisa vs 0311
+   JazzCash) and is compulsory but never compared. */
 function senderMatchesBuyer(buyer, sender) {
   if (!buyer || !sender) return false;
-  const bMob = digitsLast10(buyer.mobile), sMob = digitsLast10(sender.mobile || sender.account);
-  if (!bMob || !sMob || bMob !== sMob) return false;
   const bn = normNameMatch(buyer.fullName), sn = normNameMatch(sender.name);
   if (!bn || !sn) return false;
   if (bn === sn) return true;
@@ -166,7 +167,7 @@ function directMessagePublic(m) {
     senderName: m.senderId === 'admin' ? 'Admin (Mister Ibrahim)' : (u ? u.fullName : null) };
 }
 function adminDeal(d) {
-  expireDealCode(d); expireApproval(d); expireCheckTimer(d);
+  expireDealCode(d); expireApproval(d); expirePaymentWindow(d); expireCheckTimer(d);
   const buyer = db.users.find(u => u.id === d.buyerId);
   const seller = db.users.find(u => u.id === d.sellerId);
   return { ...d, ...codeInfo(d),
@@ -212,14 +213,14 @@ async function sendEmailHttps(to, subject, text) {
 }
 
 function getDeal(id) { return db.deals.find(d => d.id === id); }
-// ---------- deal code expiry (12 hours, locked 5 Dec 2026) ----------
+// ---------- deal code expiry (1 hour, locked 5 Dec 2026; v1.4.14) ----------
 function newDealCode() { let c; do { c = 'TD-' + (100000 + Math.floor(Math.random() * 900000)); } while (db.deals.some(d => d.dealCode === c)); return c; }
 function normalizeDealCode(v) { const t = String(v || '').trim().toUpperCase(); if (!t) return ''; if (/^TD-\d{6}$/.test(t)) return t; if (/^\d{6}$/.test(t)) return 'TD-' + t; return t; }
 function codeExpiresAtOf(d) { return d.codeExpiresAt || (d.createdAt + DEAL_CODE_EXPIRY_MS); }
-// Deals created before the code system get a code + a 12h window counted
+// Deals created before the code system get a code + a 1h window counted
 // from their creation time, so old deals behave exactly the same.
 function ensureDealCode(d) { if (!d.dealCode) { d.dealCode = newDealCode(); d.codeCreatedAt = d.createdAt; d.codeExpiresAt = codeExpiresAtOf(d); saveDb(); } return d; }
-function isCodeExpired(d) { return d.status === 'negotiating' && now() >= codeExpiresAtOf(d); }
+function isCodeExpired(d) { return d.status === 'negotiating' && !d.buyerId && now() >= codeExpiresAtOf(d); }
 // Lazy expiry: ONLY 'negotiating' deals (buyer has not paid/reported yet)
 // can expire. Paid / approved / checking / disputed / done deals are NEVER
 // expired by the code timer.
@@ -228,19 +229,39 @@ function expireDealCode(d) {
   ensureDealCode(d);
   d.status = 'expired'; d.expiredAt = now(); saveDb();
   const l = db.listings.find(x => x.id === d.listingId); if (l && l.status === 'in-deal') { l.status = 'listed'; saveDb(); }
-  db.messages.push({ id: uid(), chatId: d.chatId, senderId: 'system', text: 'Deal code expire ho gaya (12 ghante) — buyer ne join/payment nahi ki. Seller naya code bana sakta hai, deal dobara banane ki zaroorat nahi.', type: 'system', createdAt: now() }); saveDb();
+  db.messages.push({ id: uid(), chatId: d.chatId, senderId: 'system', text: 'Deal code expire ho gaya (1 ghante) — buyer ne join/payment nahi ki. Seller naya code bana sakta hai, deal dobara banane ki zaroorat nahi.', type: 'system', createdAt: now() }); saveDb();
   return true;
 }
-// ---------- approval window (15 min, v1.4.9) ----------
-// Lazy expiry: a pending-approval deal whose 15-min window passed goes
+// ---------- approval window (1 hour, v1.4.13) ----------
+// Lazy expiry: a pending-approval deal whose 1-hour window passed goes
 // back to 'negotiating' so the buyer can report again. No auto-approve,
 // no auto-release, no money moves.
 function expireApproval(d) {
   if (!d || d.status !== 'pending-approval' || !d.approvalExpiresAt) return false;
   if (now() < d.approvalExpiresAt) return false;
-  d.status = 'negotiating'; d.paidAt = null; d.approvalExpiresAt = null; saveDb();
-  recordIssue('approval-expired', 'Deal ' + (d.dealCode || d.id) + ': approval ka 15 minute ka time khatam ho gaya — Admin ne approve nahi kiya, deal wapas negotiating par hai. Buyer dobara payment report kar sakta hai.', d.dealCode || null, 'server');
-  if (d.chatId) db.messages.push({ id: uid(), chatId: d.chatId, senderId: 'system', text: 'Approval ka 15 minute ka time khatam ho gaya — Admin ne approve nahi kiya. Buyer dobara payment report kar sakta hai.', type: 'system', createdAt: now() });
+  d.status = 'negotiating'; d.paidAt = null; d.approvalExpiresAt = null;
+  // v1.4.14: approval timeout gives the buyer a FRESH 1-hour payment window
+  // to report again — otherwise the (already over) payment window would
+  // auto-cancel the deal at once and a buyer who DID pay could never re-report.
+  d.buyerJoinedAt = now(); d.paymentWindowExpiresAt = now() + PAYMENT_WINDOW_MS; saveDb();
+  recordIssue('approval-expired', 'Deal ' + (d.dealCode || d.id) + ': approval ka 1 ghante ka time khatam ho gaya — Admin ne approve nahi kiya, deal wapas negotiating par hai. Buyer dobara payment report kar sakta hai.', d.dealCode || null, 'server');
+  if (d.chatId) db.messages.push({ id: uid(), chatId: d.chatId, senderId: 'system', text: 'Approval ka 1 ghante ka time khatam ho gaya — Admin ne approve nahi kiya. Buyer dobara payment report kar sakta hai.', type: 'system', createdAt: now() });
+  saveDb(); return true;
+}
+// ---------- payment window auto-cancel (1 hour, v1.4.14; user order 5 Dec ~17:43 PKT) ----------
+// Lazy auto-cancel: a joined deal whose buyer has NOT paid inside the 1-hour
+// payment window is CANCELLED and ends — no re-join, no refresh, no refund
+// (nothing was paid). Only unpaid negotiating deals cancel; a reported
+// payment (pending-approval) is governed by the approval window instead.
+// The buyer gets a fresh hour only when Admin rejects or the approval
+// window expires unapproved (both reset buyerJoinedAt server-side).
+function expirePaymentWindow(d) {
+  if (!d || d.status !== 'negotiating' || !d.buyerId || !isPaymentWindowExpired(d)) return false;
+  d.status = 'cancelled'; d.cancelledAt = now();
+  d.cancel = { by: 'system', reason: 'Payment ka 1 ghante ka time khatam ho gaya — buyer ne payment nahi bheji.', refund: 0, at: now() };
+  const l = db.listings.find(x => x.id === d.listingId); if (l && l.status === 'in-deal') { l.status = 'listed'; saveDb(); }
+  recordIssue('payment-auto-cancelled', 'Deal ' + (d.dealCode || d.id) + ': buyer ne 1 ghante mein payment nahi bheji — deal auto-cancel ho gayi.', d.dealCode || null, 'server');
+  if (d.chatId) db.messages.push({ id: uid(), chatId: d.chatId, senderId: 'system', text: 'Payment ka 1 ghante ka time khatam ho gaya — buyer ne payment nahi bheji. Deal auto-cancel ho gayi.', type: 'system', createdAt: now() });
   saveDb(); return true;
 }
 // ---------- check-timer expiry (v1.4.9) ----------
@@ -255,9 +276,9 @@ function expireCheckTimer(d) {
   if (d.chatId) db.messages.push({ id: uid(), chatId: d.chatId, senderId: 'system', text: 'Deal ka time khatam ho gaya — buyer ne Confirm ya Dispute nahi kiya. Deal expire ho gayi.', type: 'system', createdAt: now() });
   saveDb(); return true;
 }
-// Buyer payment window (15 min from join, v1.4.9). The deal itself stays
-// 'negotiating' (code still valid 12h) — only the payment window expires;
-// re-joining refreshes it.
+// Buyer payment window (1 hour from join, v1.4.13). v1.4.14: if the
+// buyer does not pay inside it, the deal AUTO-CANCELS (expirePaymentWindow
+// below) — no re-join refresh any more.
 function paymentWindowExpiresAtOf(d) { return d.paymentWindowExpiresAt || (d.buyerJoinedAt ? d.buyerJoinedAt + PAYMENT_WINDOW_MS : null); }
 function isPaymentWindowExpired(d) { const e = paymentWindowExpiresAtOf(d); return d.status === 'negotiating' && !!d.buyerId && !!e && now() >= e; }
 function codeInfo(d) {
@@ -283,6 +304,18 @@ function maybeAutoRelease(d) {
     d.status = 'done'; d.doneAt = now(); d.doneBy = 'auto-7-day'; saveDb(); return true;
   }
   return false;
+}
+
+// v1.4.14 — the 3 preset reject reasons (exact panel wording). A custom
+// reason typed by Admin wins over a preset when both are sent.
+const REJECT_REASONS = ['Payment mujhe receive nahi hua', 'Payment screenshot clear nahi hai', 'Sender name/number match nahi karta'];
+function resolveRejectReason(b) {
+  const custom = String((b && b.customReason) || '').trim().slice(0, 200);
+  if (custom) return custom;
+  const r = String((b && b.reason) || '').trim().slice(0, 200);
+  if (r && REJECT_REASONS.includes(r)) return r;
+  if (r) return r;
+  return 'Payment mujhe receive nahi hua';
 }
 
 const routes = {
@@ -449,7 +482,7 @@ const routes = {
       doneAt: null, doneBy: null, disputeReason: null, disputeChatId: null, createdAt: now() };
     db.deals.push(d);
     if (l) l.status = 'in-deal';
-    db.messages.push({ id: uid(), chatId: c.id, senderId: 'system', text: 'Deal tay ho gayi: ' + d.price + ' PKR — buyer pehle Trusted Deal ko payment karega. Deal code ' + d.dealCode + ' 12 ghante tak valid hai — is ke baad code expire ho jayega.', type: 'deal', createdAt: now() });
+    db.messages.push({ id: uid(), chatId: c.id, senderId: 'system', text: 'Deal tay ho gayi: ' + d.price + ' PKR — buyer pehle Trusted Deal ko payment karega. Deal code ' + d.dealCode + ' 1 ghante tak valid hai — is ke baad code expire ho jayega.', type: 'deal', createdAt: now() });
     saveDb(); return { ok: true, deal: dealPublic(d) };
   },
   // v1.4.9: my server deals (buyer or seller). The app syncs from here —
@@ -459,7 +492,7 @@ const routes = {
     const vc = +(b.versionCode || 0);
     if (vc && vc < SERVER_APP_VERSION_CODE) recordIssue('version-mismatch', (me.fullName || me.email) + ' ka app purana hai (versionCode ' + vc + ') — server v' + SERVER_APP_VERSION_NAME + ' (code ' + SERVER_APP_VERSION_CODE + ') hai. Update zaroori hai.', null, 'app');
     const mine = db.deals.filter(d => d.buyerId === me.id || d.sellerId === me.id);
-    mine.forEach(d => { expireDealCode(d); expireApproval(d); expireCheckTimer(d); maybeAutoRelease(d); });
+    mine.forEach(d => { expireDealCode(d); expireApproval(d); expirePaymentWindow(d); expireCheckTimer(d); maybeAutoRelease(d); });
     return { ok: true, deals: mine.slice().sort((a, c) => c.createdAt - a.createdAt).map(d => {
       const dp = dealPublic(d);
       const buyer = db.users.find(u => u.id === d.buyerId);
@@ -472,10 +505,19 @@ const routes = {
   // Before payment: free, nothing cut. After payment but before handover:
   // full refund incl. 5% fee (manual, recorded here). After handover it is
   // a Dispute, not a cancel — the app must not call this for a done deal.
+  // v1.4.13 SELLER CANCEL REMOVED AFTER BUYER JOINS (user order 5 Dec
+  // ~17:24 PKT, TD-269518): seller sent the code, buyer entered it, deal
+  // formed, only payment waiting. If the buyer pays and the seller
+  // cancels in that window, a fight starts. So a seller may cancel ONLY
+  // before the buyer joins (no buyerId / buyerJoinedAt). After join the
+  // seller must ask Admin via Chat with Admin; Admin cancels from the
+  // panel. Buyer cancel is unchanged.
   'POST /api/canceldeal': (b) => {
     const me = auth(null, b); if (!me) return { ok: false, error: 'Login karein.' }; const bc = blockedCheck(me); if (bc) return bc;
     const d = getDeal(b.dealId); if (!d) return { ok: false, error: 'Deal nahi mili.' };
+    expirePaymentWindow(d);
     if (d.buyerId !== me.id && d.sellerId !== me.id) return { ok: false, error: 'Ye deal aap ki nahi hai.' };
+    if (me.id === d.sellerId && (d.buyerId || d.buyerJoinedAt)) return { ok: false, error: 'Buyer join ke baad seller deal cancel nahi kar sakta — Admin se rabta karein.' };
     if (!['negotiating', 'pending-approval', 'admin-approved'].includes(d.status)) return { ok: false, error: 'Is stage par deal cancel nahi ho sakti.' };
     const refund = (d.status === 'pending-approval' || d.status === 'admin-approved') ? (d.total || 0) : 0;
     d.status = 'cancelled'; d.paymentHeld = false; d.cancel = { by: me.id === d.sellerId ? 'seller' : 'buyer', reason: String(b.reason || '').slice(0, 300), refund, at: now() };
@@ -488,11 +530,11 @@ const routes = {
     const me = auth(null, b); if (!me) return { ok: false, error: 'Login karein.' }; const bc = blockedCheck(me); if (bc) return bc;
     const d = getDeal(q.dealId); if (!d) return { ok: false, error: 'Deal nahi mili.' };
     if (d.buyerId !== me.id && d.sellerId !== me.id) return { ok: false, error: 'Ye deal aap ki nahi hai.' };
-    expireDealCode(d); expireApproval(d); expireCheckTimer(d); maybeAutoRelease(d); return { ok: true, deal: dealPublic(d) };
+    expireDealCode(d); expireApproval(d); expirePaymentWindow(d); expireCheckTimer(d); maybeAutoRelease(d); return { ok: true, deal: dealPublic(d) };
   },
-  // ---------- deal code: join by Deal ID + regenerate (12h expiry) ----------
+  // ---------- deal code: join by Deal ID + regenerate (1h expiry) ----------
   // Buyer enters the seller's Deal Code (TD-xxxxxx). Works only while the
-  // code is still valid (12h from creation) and the deal is still
+  // code is still valid (1h from creation) and the deal is still
   // negotiating. An expired code is rejected — the seller must regenerate.
   'POST /api/joindeal': (b) => {
     const me = auth(null, b); if (!me) return { ok: false, error: 'Login karein.' }; const bc = blockedCheck(me); if (bc) return bc;
@@ -500,19 +542,22 @@ const routes = {
     if (!code) return { ok: false, error: 'Deal code likhein.' };
     const d = db.deals.find(x => x.dealCode === code || x.id === code);
     if (!d) return { ok: false, error: 'Deal code nahi mila — seller se sahi Deal ID lein.' };
-    if (expireDealCode(d)) return { ok: false, error: 'Deal code expire ho gaya hai (12 ghante). Seller se naya code lein.' };
-    if (d.status === 'expired') return { ok: false, error: 'Deal code expire ho gaya hai (12 ghante). Seller se naya code lein.' };
+    if (expireDealCode(d)) return { ok: false, error: 'Deal code expire ho gaya hai (1 ghante). Seller se naya code lein.' };
+    if (d.status === 'expired') return { ok: false, error: 'Deal code expire ho gaya hai (1 ghante). Seller se naya code lein.' };
     if (me.id === d.sellerId) return { ok: true, deal: dealPublic(d), joined: false, note: 'Ye aap ki apni deal hai.' };
     if (!d.buyerId) { d.buyerId = me.id; d.buyerJoinedAt = now(); d.paymentWindowExpiresAt = now() + PAYMENT_WINDOW_MS; saveDb(); return { ok: true, deal: dealPublic(d), joined: true }; }
     if (me.id !== d.buyerId) return { ok: false, error: 'Ye deal aap ke liye nahi hai — seller se sahi code lein.' };
+    // v1.4.14 AUTO-CANCEL: an unpaid deal whose 1h payment window passed is
+    // already cancelled — re-joining cannot revive it or refresh the window.
+    if (expirePaymentWindow(d)) return { ok: false, error: 'Payment ka 1 ghante ka time khatam ho gaya — deal auto-cancel ho gayi hai.' };
+    if (d.status === 'cancelled') return { ok: false, error: 'Deal cancel ho gayi hai.' };
     if (d.status !== 'negotiating') return { ok: true, deal: dealPublic(d), joined: true };
-    // Re-joining while negotiating refreshes the 15-min payment window
-    // (e.g. after the previous window expired).
-    d.buyerJoinedAt = now(); d.paymentWindowExpiresAt = now() + PAYMENT_WINDOW_MS; saveDb();
+    // v1.4.14: NO re-join refresh — the 1h payment window is fixed from the
+    // first join. Only Admin reject / approval-timeout reset it server-side.
     return { ok: true, deal: dealPublic(d), joined: true };
   },
   // Seller regenerates the code for an expired (or still pending) deal:
-  // one tap, new TD-xxxxxx, fresh 12 hours, SAME deal — no need to
+  // one tap, new TD-xxxxxx, fresh 1 hour, SAME deal — no need to
   // recreate it. Paid / approved / checking / disputed / done deals cannot
   // regenerate (their code no longer matters).
   'POST /api/regeneratedealcode': (b) => {
@@ -524,7 +569,7 @@ const routes = {
     d.dealCode = newDealCode(); d.codeCreatedAt = now(); d.codeExpiresAt = now() + DEAL_CODE_EXPIRY_MS;
     d.status = 'negotiating'; d.expiredAt = null; d.buyerJoinedAt = null; saveDb();
     const l = db.listings.find(x => x.id === d.listingId); if (l) { l.status = 'in-deal'; saveDb(); }
-    db.messages.push({ id: uid(), chatId: d.chatId, senderId: 'system', text: 'Seller ne naya Deal code banaya: ' + d.dealCode + ' — 12 ghante tak valid hai.', type: 'system', createdAt: now() }); saveDb();
+    db.messages.push({ id: uid(), chatId: d.chatId, senderId: 'system', text: 'Seller ne naya Deal code banaya: ' + d.dealCode + ' — 1 ghante tak valid hai.', type: 'system', createdAt: now() }); saveDb();
     return { ok: true, deal: dealPublic(d) };
   },
   // ---------- admin payment approval (approved flow, 5 Dec) ----------
@@ -534,14 +579,21 @@ const routes = {
     const me = auth(null, b); if (!me) return { ok: false, error: 'Login karein.' }; const bc = blockedCheck(me); if (bc) return bc;
     const d = getDeal(b.dealId); if (!d) return { ok: false, error: 'Deal nahi mili.' };
     if (d.buyerId !== me.id) return { ok: false, error: 'Sirf buyer payment report kar sakta hai.' };
-    if (expireDealCode(d)) return { ok: false, error: 'Deal code expire ho gaya hai (12 ghante). Seller se naya code lein.' };
-    if (d.status === 'expired') return { ok: false, error: 'Deal code expire ho gaya hai (12 ghante). Seller se naya code lein.' };
+    if (expireDealCode(d)) return { ok: false, error: 'Deal code expire ho gaya hai (1 ghante). Seller se naya code lein.' };
+    if (d.status === 'expired') return { ok: false, error: 'Deal code expire ho gaya hai (1 ghante). Seller se naya code lein.' };
     if (d.status !== 'negotiating') return { ok: false, error: 'Deal is stage par nahi hai.' };
-    if (isPaymentWindowExpired(d)) return { ok: false, error: 'Payment ka 15 minute ka time khatam ho gaya — dobara join karein (naya 15 minute milega) ya seller se naya code lein.' };
+    if (expirePaymentWindow(d)) return { ok: false, error: 'Payment ka 1 ghante ka time khatam ho gaya — deal auto-cancel ho gayi hai.' };
+    if (d.status === 'cancelled') return { ok: false, error: 'Deal cancel ho gayi hai.' };
     const method = String(b.paymentMethod || '');
     if (!PAYMENT_METHODS.includes(method) && method !== 'manual') return { ok: false, error: 'Payment method chunein: Easypaisa, JazzCash, Binance, Payoneer, Perfect Money ya Bank Transfer.' };
+    // v1.4.12: NO typed Transaction ID any more — the screenshot is the only
+    // proof. paymentRef is optional ('' when absent); the Transaction ID is
+    // read from the screenshot by Admin.
     const ref = String(b.paymentRef || '').trim();
-    if (!ref) return { ok: false, error: 'Transaction ID likhna zaroori hai.' };
+    // v1.4.12 LOCKED (user 17:12 PKT): sender account/mobile number is MUST —
+    // changeable (0310 Easypaisa / 0311 JazzCash) but never empty.
+    const senderAcc = String(b.senderAccount || b.senderMobile || '').trim();
+    if (!senderAcc) return { ok: false, error: 'Sender account / mobile number likhna zaroori hai.' };
     // Payment screenshot proof (v1.4.9, demo-approved): the app sends a
     // downscaled JPEG data URL; the server stores it so the Admin Panel
     // can show the actual image LARGE in the approval card.
@@ -554,7 +606,8 @@ const routes = {
     }
     d.status = 'pending-approval'; d.paymentMethod = method || 'manual';
     d.paymentRef = ref.slice(0, 100); d.paymentProof = proof;
-    d.paidAt = now(); d.approvalExpiresAt = now() + APPROVAL_WINDOW_MS; // 15-min window STARTS here
+    d.paidAt = now(); d.approvalExpiresAt = now() + APPROVAL_WINDOW_MS; // 1-hour window STARTS here (v1.4.13)
+    d.paymentRejectReason = null; d.paymentRejectedAt = null; // v1.4.14: fresh report supersedes any earlier rejection
     // v1.4.8 LOCKED: record WHO sent the payment. It must be the buyer's
     // own account; a mismatch is flagged for Admin and can never be
     // approved — Admin must Reject / Return it to the same account.
@@ -563,8 +616,8 @@ const routes = {
     d.paymentSenderMismatch = !senderMatchesBuyer(buyerU, d.paymentSender);
     d.paymentReturned = false; d.paymentReturnTo = null; d.paymentReturnAt = null;
     saveDb();
-    if (d.chatId) db.messages.push({ id: uid(), chatId: d.chatId, senderId: 'system', text: 'Buyer ne payment bhej di hai (' + d.paymentMethod + ')' + (d.paymentSenderMismatch ? ' — ⚠ sender buyer ke apne account se match nahi kar raha, Admin check karega.' : '') + ' Admin approval ka intezar hai (15 minute) — tab tak seller channel na de.', type: 'payment', createdAt: now() });
-    dealThreadMessage(d, 'system', 'Buyer ne payment report ki: ' + d.paymentMethod + ' • Txn ' + d.paymentRef + ' • Total Rs ' + d.total + ' (amount Rs ' + d.price + ' + fee Rs ' + d.fee + ') • Sender: ' + (d.paymentSender.name || '—') + ' (' + (d.paymentSender.account || d.paymentSender.mobile || '—') + ')' + (d.paymentSenderMismatch ? ' • ⚠ sender buyer ke apne account se match nahi kar raha' : ''), 'payment');
+    if (d.chatId) db.messages.push({ id: uid(), chatId: d.chatId, senderId: 'system', text: 'Buyer ne payment bhej di hai (' + d.paymentMethod + ')' + (d.paymentSenderMismatch ? ' — ⚠ sender buyer ke apne account se match nahi kar raha, Admin check karega.' : '') + ' Admin approval ka intezar hai (1 ghanta) — tab tak seller channel na de.', type: 'payment', createdAt: now() });
+    dealThreadMessage(d, 'system', 'Buyer ne payment report ki: ' + d.paymentMethod + (d.paymentRef ? ' • Txn ' + d.paymentRef : ' • Txn ID screenshot mein hai') + ' • Total Rs ' + d.total + ' (amount Rs ' + d.price + ' + fee Rs ' + d.fee + ') • Sender: ' + (d.paymentSender.name || '—') + ' (' + (d.paymentSender.account || d.paymentSender.mobile || '—') + ')' + (d.paymentSenderMismatch ? ' • ⚠ sender buyer ke apne account se match nahi kar raha' : ''), 'payment');
     saveDb();
     return { ok: true, deal: dealPublic(d) };
   },
@@ -575,7 +628,7 @@ const routes = {
   'POST /api/approvepayment': (b) => {
     if (!OWNER_PIN || b.ownerPin !== OWNER_PIN) return { ok: false, error: 'Owner PIN ghalat hai.' };
     const d = getDeal(b.dealId); if (!d) return { ok: false, error: 'Deal nahi mili.' };
-    if (expireApproval(d)) return { ok: false, error: 'Approval ka 15 minute ka time khatam ho gaya — deal wapas negotiating par hai. Buyer dobara payment report kar sakta hai.' };
+    if (expireApproval(d)) return { ok: false, error: 'Approval ka 1 ghante ka time khatam ho gaya — deal wapas negotiating par hai. Buyer dobara payment report kar sakta hai.' };
     if (d.status !== 'pending-approval') return { ok: false, error: 'Deal approval stage par nahi hai.' };
     if (d.paymentSenderMismatch) return { ok: false, error: 'Sender mismatch — payment buyer ke apne account se nahi aayi. Approve nahi ho sakti. Reject / Return to sender karein.' };
     d.status = 'admin-approved'; d.paymentHeld = true; d.approvedAt = now(); d.approvalExpiresAt = null;
@@ -585,25 +638,38 @@ const routes = {
     saveDb();
     return { ok: true, deal: dealPublic(d) };
   },
-  // Admin rejects a payment-approval request (e.g. payment mili hi nahi):
-  // deal goes back to negotiating so the buyer can pay again properly.
+  // Admin rejects a payment-approval request WITH A REASON (v1.4.14,
+  // approved demos 5 Dec ~17:33-17:34 PKT): the panel sends one of the 3
+  // preset reasons or a custom-written reason; the reason is stored on the
+  // deal (dealPublic spreads it, so the buyer app shows it in the SAME
+  // status pill place) and written into the deal thread + system message.
+  // Deal goes back to negotiating so the buyer can pay again properly.
+  // NO automatic rejection anywhere: rejection is always a manual Admin decision.
   'POST /api/rejectpayment': (b) => {
     if (!OWNER_PIN || b.ownerPin !== OWNER_PIN) return { ok: false, error: 'Owner PIN ghalat hai.' };
     const d = getDeal(b.dealId); if (!d) return { ok: false, error: 'Deal nahi mili.' };
     if (d.status !== 'pending-approval') return { ok: false, error: 'Deal approval stage par nahi hai.' };
+    const reason = resolveRejectReason(b);
+    // v1.4.14: rejecting restarts the buyer's 1-hour payment window, so
+    // "Send Payment Again" (re-join + re-report) actually works — Admin
+    // waits the FULL hour before rejecting, so the old window is already
+    // over by reject time. Buyer gets a fresh hour from the reject.
+    d.paymentRejectReason = reason; d.paymentRejectedAt = now();
+    d.paymentRejectedCount = (d.paymentRejectedCount || 0) + 1;
+    d.buyerJoinedAt = now(); d.paymentWindowExpiresAt = now() + PAYMENT_WINDOW_MS;
     if (b.returnToSender) {
       // LOCKED v1.4.8: payment from someone else's account is NOT accepted,
       // the deal is NOT started, and the money goes back to the SAME account
       // it came from. Deal stays negotiating (not started).
       d.status = 'negotiating'; d.paymentReturned = true;
       d.paymentReturnTo = d.paymentSender || null; d.paymentReturnAt = now(); d.paidAt = null; d.approvalExpiresAt = null; saveDb();
-      dealThreadMessage(d, 'admin', 'Maine payment approve nahi ki — payment usi account mein wapas bhej di gayi hai jahan se aayi thi. Deal start nahi hui; buyer apne account se dobara payment bhej sakta hai.', 'text');
-      db.messages.push({ id: uid(), chatId: d.chatId, senderId: 'system', text: 'Admin ne payment wapas kar di hai — payment usi account mein wapas bhej di gayi hai jahan se aayi thi. Deal start nahi hui; buyer apne account se dobara payment bhej sakta hai.', type: 'payment', createdAt: now() }); saveDb();
+      dealThreadMessage(d, 'admin', 'Maine payment approve nahi ki — Reason: ' + reason + ' Payment usi account mein wapas bhej di gayi hai jahan se aayi thi. Deal start nahi hui; buyer apne account se dobara payment bhej sakta hai.', 'text');
+      db.messages.push({ id: uid(), chatId: d.chatId, senderId: 'system', text: 'Admin ne payment wapas kar di hai — Reason: ' + reason + ' Payment usi account mein wapas bhej di gayi hai jahan se aayi thi. Deal start nahi hui; buyer apne account se dobara payment bhej sakta hai.', type: 'payment', createdAt: now() }); saveDb();
       return { ok: true, deal: dealPublic(d), returned: true };
     }
     d.status = 'negotiating'; d.paymentRef = null; d.paidAt = null; d.approvalExpiresAt = null; saveDb();
-    dealThreadMessage(d, 'admin', 'Maine payment approve nahi ki — payment dobara sahi tareeqe se bhejein.', 'text');
-    db.messages.push({ id: uid(), chatId: d.chatId, senderId: 'system', text: 'Admin ne payment approve nahi ki — payment dobara sahi tareeqe se bhejein.', type: 'payment', createdAt: now() }); saveDb();
+    dealThreadMessage(d, 'admin', 'Maine payment approve nahi ki — Reason: ' + reason + ' Deal wapas negotiating par hai, payment dobara sahi tareeqe se bhejein.', 'text');
+    db.messages.push({ id: uid(), chatId: d.chatId, senderId: 'system', text: 'Admin ne payment approve nahi ki — Reason: ' + reason + ' Deal wapas negotiating par hai, payment dobara sahi tareeqe se bhejein.', type: 'payment', createdAt: now() }); saveDb();
     return { ok: true, deal: dealPublic(d) };
   },
   // Owner (Mister Ibrahim) confirms he received the buyer's payment -> 7-day check starts.
@@ -735,14 +801,14 @@ const routes = {
   // version mismatch, app sync failures). Empty problems = sab theek hai.
   'POST /api/adminproblems': (b) => {
     if (!ownerOk(b)) return { ok: false, error: 'Owner PIN ghalat hai.' };
-    db.deals.forEach(d => { expireDealCode(d); expireApproval(d); expireCheckTimer(d); });
+    db.deals.forEach(d => { expireDealCode(d); expireApproval(d); expirePaymentWindow(d); expireCheckTimer(d); });
     const problems = [];
     db.issues.filter(i => !i.resolved).forEach(i => problems.push({ severity: 'error', kind: i.type, message: i.message, dealCode: i.dealCode, at: i.createdAt, issueId: i.id }));
     db.deals.forEach(d => {
       if (d.status === 'pending-approval') {
         if (d.paymentSenderMismatch) problems.push({ severity: 'error', kind: 'sender-mismatch', message: 'Payment sender buyer ke apne account se match nahi kar raha — approve nahi ho sakti, Return to Sender karein.', dealCode: d.dealCode, at: d.paidAt });
         const left = d.approvalExpiresAt ? d.approvalExpiresAt - now() : null;
-        if (left !== null && left > 0 && left < 120000) problems.push({ severity: 'warning', kind: 'approval-expiring', message: 'Approval ka 15 minute ka time khatam hone wala hai (' + Math.ceil(left / 1000) + ' sec bache hain) — jaldi approve ya reject karein.', dealCode: d.dealCode, at: d.paidAt });
+        if (left !== null && left > 0 && left < 120000) problems.push({ severity: 'warning', kind: 'approval-expiring', message: 'Approval ka 1 ghante ka time khatam hone wala hai (' + Math.ceil(left / 1000) + ' sec bache hain) — jaldi approve ya reject karein.', dealCode: d.dealCode, at: d.paidAt });
       }
       if (d.status === 'expired' && d.checkEndsAt && d.expiredAt && now() - d.expiredAt < 24 * 3600 * 1000
           && !db.issues.some(i => !i.resolved && i.type === 'check-expired' && i.dealCode === d.dealCode))
@@ -764,12 +830,12 @@ const routes = {
   },
   // ---------- Owner Panel INBOX (v1.4.9): one thread per paid deal ----------
   // Every approval is a thread: buyer/seller, sender + account/mobile,
-  // method, Transaction ID, screenshot, amount + fee + total, 15-min
+  // method, screenshot (Transaction ID in screenshot), amount + fee + total, 1-hour
   // countdown — plus the full history (payment report -> admin check ->
   // approve/reject) and a SEND box for the admin, all in one place.
   'POST /api/admindealthreads': (b) => {
     if (!ownerOk(b)) return { ok: false, error: 'Owner PIN ghalat hai.' };
-    db.deals.forEach(d => { expireApproval(d); expireCheckTimer(d); });
+    db.deals.forEach(d => { expireApproval(d); expirePaymentWindow(d); expireCheckTimer(d); });
     const list = db.deals.filter(d => d.paidAt || d.paymentRef || d.approvedAt)
       .sort((a, c) => (c.paidAt || c.createdAt) - (a.paidAt || a.createdAt));
     return { ok: true, threads: list.map(d => {
@@ -781,7 +847,7 @@ const routes = {
   'POST /api/admindealthread': (b) => {
     if (!ownerOk(b)) return { ok: false, error: 'Owner PIN ghalat hai.' };
     const d = getDeal(b.dealId); if (!d) return { ok: false, error: 'Deal nahi mili.' };
-    expireApproval(d); expireCheckTimer(d);
+    expireApproval(d); expirePaymentWindow(d); expireCheckTimer(d);
     let msgs = db.dealMessages.filter(m => m.dealId === d.id).map(m => dealThreadPublic(d, m));
     if (d.chatId) msgs = msgs.concat(db.messages.filter(m => m.chatId === d.chatId).map(disputeMessagePublic));
     if (d.disputeChatId) msgs = msgs.concat(db.messages.filter(m => m.chatId === d.disputeChatId).map(disputeMessagePublic));
@@ -843,7 +909,7 @@ const routes = {
   // Payment-approval requests waiting for the admin.
   'POST /api/adminapprovals': (b) => {
     if (!ownerOk(b)) return { ok: false, error: 'Owner PIN ghalat hai.' };
-    db.deals.forEach(d => { expireApproval(d); expireCheckTimer(d); });
+    db.deals.forEach(d => { expireApproval(d); expirePaymentWindow(d); expireCheckTimer(d); });
     return { ok: true, approvals: db.deals.filter(d => d.status === 'pending-approval').map(adminDeal) };
   },
 
@@ -895,7 +961,7 @@ const routes = {
     return { ok: true, listings: db.listings.map(l => {
       const seller = db.users.find(u => u.id === l.sellerId);
       const deal = db.deals.find(d => d.listingId === l.id);
-      if (deal) expireDealCode(deal);
+      if (deal) { expireDealCode(deal); expirePaymentWindow(deal); }
       return { ...l, seller: seller ? { fullName: seller.fullName, email: seller.email } : null,
         deal: deal ? { id: deal.id, status: deal.status, price: deal.price, fee: deal.fee, total: deal.total,
           dealCode: deal.dealCode || null, codeExpiresAt: deal.codeExpiresAt || null, codeExpired: deal.status === 'expired',

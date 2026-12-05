@@ -348,6 +348,41 @@
         color: #fff;
         border: 0;
       }
+      /* v1.4.14 — Choose reject reason modal (approved demo). Same card
+         style as the rest of the panel; no countdown line in it. */
+      .reject-modal-overlay {
+        position: fixed; inset: 0; background: rgba(20, 8, 40, 0.55);
+        display: none; align-items: center; justify-content: center;
+        padding: 16px; z-index: 200;
+      }
+      .reject-modal-overlay.show { display: flex; }
+      .reject-modal {
+        background: #fff; border-radius: 16px; max-width: 560px; width: 100%;
+        padding: 20px 22px; box-shadow: 0 12px 40px rgba(0, 0, 0, 0.35);
+      }
+      .reject-modal h3 { margin: 0 0 6px; font-size: 1.25rem; }
+      .reject-modal .reject-sub { color: var(--muted); font-size: 0.93rem; margin: 0 0 14px; line-height: 1.5; }
+      .reject-opt {
+        display: flex; align-items: center; gap: 10px; padding: 10px 12px;
+        border: 1.5px solid var(--line); border-radius: 10px; margin: 0 0 8px;
+        cursor: pointer; font-weight: 600;
+      }
+      .reject-opt input { accent-color: var(--purple); width: 18px; height: 18px; }
+      .reject-custom {
+        width: 100%; min-height: 64px; border: 1.5px solid var(--line);
+        border-radius: 10px; padding: 10px 12px; font: inherit; margin: 8px 0 0;
+        box-sizing: border-box;
+      }
+      .reject-modal-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 16px; }
+      .reject-modal-actions .btn-cancel {
+        background: #f1f1f4; color: #222; border: 0; border-radius: 10px;
+        padding: 10px 18px; font-weight: 700; cursor: pointer;
+      }
+      .reject-modal-actions .btn-confirm-reject {
+        background: var(--red); color: #fff; border: 0; border-radius: 10px;
+        padding: 10px 18px; font-weight: 700; cursor: pointer;
+      }
+      .reject-modal-actions .btn-confirm-reject:disabled { opacity: 0.5; cursor: not-allowed; }
       .mismatch-warn {
         background: var(--red-bg);
         color: var(--red);
@@ -689,7 +724,7 @@
           <div class="view" id="view-inbox">
             <div class="section">
               <h3>Inbox — approvals &amp; payment threads</h3>
-              <p class="section-note">Har payment approval ek thread hai — buyer/seller, sender, method, Transaction ID, screenshot, amount + fee + total, aur 15-min countdown. Thread kholein, poori history dekhein (payment report → admin check → approve/reject), aur wahin se buyer/seller ko message bhejein.</p>
+              <p class="section-note">Har payment approval ek thread hai — buyer/seller, sender, method, screenshot (Transaction ID, number, naam aur time screenshot mein nazar aana chahiye), amount + fee + total, aur 1-hour countdown. Thread kholein, poori history dekhein (payment report → admin check → approve/reject), aur wahin se buyer/seller ko message bhejein.</p>
               <div id="inboxList"></div>
               <div id="inboxThreadBox" style="display:none">
                 <div class="chat-head"><span id="inboxThreadTitle">Thread</span><span class="deal-status" id="inboxThreadStatus"></span></div>
@@ -752,6 +787,25 @@
         <div class="deal-result" id="directChatResult" aria-live="polite"></div>
       </div>
     </main>
+
+    <!-- v1.4.14 — Choose reject reason (approved demo). Reject never fires
+         directly any more: Admin picks 1 of 3 reasons or writes their own,
+         then Confirm Reject. No countdown / automatic-rejection line here. -->
+    <div class="reject-modal-overlay" id="rejectModal" role="dialog" aria-modal="true" aria-labelledby="rejectModalTitle">
+      <div class="reject-modal">
+        <h3 id="rejectModalTitle">⚠ Choose reject reason</h3>
+        <p class="reject-sub">Select a reason for rejecting this payment:</p>
+        <label class="reject-opt"><input type="radio" name="reject-reason" value="Payment mujhe receive nahi hua" /> 1. Payment mujhe receive nahi hua</label>
+        <label class="reject-opt"><input type="radio" name="reject-reason" value="Payment screenshot clear nahi hai" /> 2. Payment screenshot clear nahi hai</label>
+        <label class="reject-opt"><input type="radio" name="reject-reason" value="Sender name/number match nahi karta" /> 3. Sender name/number match nahi karta</label>
+        <label for="rejectCustom" style="font-weight:700;">Write your own reason:</label>
+        <textarea class="reject-custom" id="rejectCustom" placeholder="Enter additional details here..."></textarea>
+        <div class="reject-modal-actions">
+          <button type="button" class="btn-cancel" id="rejectCancelBtn">Cancel</button>
+          <button type="button" class="btn-confirm-reject" id="rejectConfirmBtn" disabled>Confirm Reject 🗑</button>
+        </div>
+      </div>
+    </div>
 
     <script>
       (function () {
@@ -944,12 +998,12 @@
             if (seller) parts.push("Seller: " + seller);
             var idText = dealIdOf(d);
             if (idText) parts.push("ID: " + idText);
-            // Deal Code expiry (locked 12h, 5 Dec 2026): code + validity shown
+            // Deal Code expiry (locked 1h, 5 Dec 2026; v1.4.14): code + validity shown
             // on every deal card so the admin can see if a code is still live.
             var code = pickText(d, ["dealCode"]);
             if (code) parts.push("Deal Code: " + code);
             if (d.codeExpired) parts.push("Code: Expired");
-            else if (d.codeExpiresAt) parts.push("Code valid till: " + new Date(d.codeExpiresAt).toLocaleString());
+            else if (d.codeExpiresAt && !d.buyerId) parts.push("Code valid till: " + new Date(d.codeExpiresAt).toLocaleString());
             meta.textContent = parts.join("  •  ");
             if (parts.length) card.appendChild(meta);
 
@@ -1011,7 +1065,7 @@
           document.querySelectorAll("[data-approval-expires]").forEach(function (el) {
             var left = parseInt(el.getAttribute("data-approval-expires"), 10) - Date.now();
             el.textContent = left > 0
-              ? "⏳ Approve within " + fmtApprovalLeft(left) + " — 15 minutes is the maximum time, approve anytime (5 sec, 10 sec, 1 min, 2 min)."
+              ? "⏳ Approve within " + fmtApprovalLeft(left) + " — 1 hour is the maximum time, approve anytime (5 sec, 10 sec, 1 min, 2 min)."
               : "⏳ Approval time khatam — deal wapas negotiating par hai, buyer dobara report kar sakta hai.";
           });
         }, 1000);
@@ -1054,15 +1108,15 @@
               warn.textContent = "⚠ SENDER MISMATCH — payment buyer ke apne account se nahi aayi. Approve mat karein. Return to Sender dabayein — payment usi account mein wapas jayegi jahan se aayi thi, deal start nahi hogi.";
               card.appendChild(warn);
             }
-            // v1.4.9 — 15-min approval window (starts when buyer clicks
+            // v1.4.9 — 1-hour approval window (starts when buyer clicks
             // "I Sent the Payment"). Countdown; approve any time inside
-            // it, deal starts immediately — no waiting the full 15 min.
+            // it, deal starts immediately — no waiting the full 1 hour.
             var expMs = (d.approvalExpiresAt || d.approvalExpiresInMs != null) ? (d.approvalExpiresAt ? (d.approvalExpiresAt - Date.now()) : d.approvalExpiresInMs) : null;
             if (expMs != null) {
               var timer = document.createElement("div");
               timer.className = "approval-timer";
               timer.setAttribute("data-approval-expires", String(d.approvalExpiresAt || (Date.now() + expMs)));
-              timer.textContent = "⏳ Approve within " + fmtApprovalLeft(expMs) + " — 15 minutes is the maximum time, approve anytime (5 sec, 10 sec, 1 min, 2 min).";
+              timer.textContent = "⏳ Approve within " + fmtApprovalLeft(expMs) + " — 1 hour is the maximum time, approve anytime (5 sec, 10 sec, 1 min, 2 min).";
               card.appendChild(timer);
             }
             // v1.4.9 — payment screenshot shown LARGE in the card (demo).
@@ -1105,7 +1159,7 @@
               runApprovalAction(d, "approve", result, [btnApprove, btnReject]);
             });
             btnReject.addEventListener("click", function () {
-              runApprovalAction(d, "reject", result, [btnApprove, btnReject]);
+              openRejectReason(d, "reject", result, [btnApprove, btnReject]);
             });
             actions.appendChild(btnApprove);
             actions.appendChild(btnReject);
@@ -1114,7 +1168,7 @@
             btnReturn.className = "btn-return";
             btnReturn.textContent = "✕ Reject / Return to Sender";
             btnReturn.addEventListener("click", function () {
-              runApprovalAction(d, "return", result, [btnApprove, btnReject, btnReturn]);
+              openRejectReason(d, "return", result, [btnApprove, btnReject, btnReturn]);
             });
             actions.appendChild(btnReturn);
             card.appendChild(actions);
@@ -1123,7 +1177,63 @@
           });
         }
 
-        function runApprovalAction(deal, action, resultEl, buttons) {
+        /* v1.4.14 — Reject reason chooser (approved demo): Reject never
+           fires directly. Admin picks 1 of the 3 reasons or writes their
+           own, then Confirm Reject sends it to /api/rejectpayment, which
+           stores it on the deal so the buyer app shows it in the same
+           status-pill place. Confirm stays disabled until a preset is
+           picked or custom text is typed. Return-to-Sender uses the same
+           chooser (reason 3 fits a mismatch). */
+        var REJECT_REASONS = ["Payment mujhe receive nahi hua", "Payment screenshot clear nahi hai", "Sender name/number match nahi karta"];
+        var rejectPending = null; // { deal, action, resultEl, buttons }
+        function openRejectReason(deal, action, resultEl, buttons) {
+          if (!ownerPin) {
+            resultEl.className = "deal-result show err";
+            resultEl.textContent = "Enter the Owner PIN above and tap Open first.";
+            return;
+          }
+          rejectPending = { deal: deal, action: action, resultEl: resultEl, buttons: buttons };
+          document.querySelectorAll('input[name="reject-reason"]').forEach(function (r) { r.checked = false; });
+          document.getElementById("rejectCustom").value = "";
+          document.getElementById("rejectConfirmBtn").disabled = true;
+          document.getElementById("rejectModal").classList.add("show");
+        }
+        function rejectChoiceValid() {
+          var picked = document.querySelector('input[name="reject-reason"]:checked');
+          var custom = (document.getElementById("rejectCustom").value || "").trim();
+          return !!picked || !!custom;
+        }
+        function wireRejectModal() {
+          var modal = document.getElementById("rejectModal");
+          document.querySelectorAll('input[name="reject-reason"]').forEach(function (r) {
+            r.addEventListener("change", function () {
+              document.getElementById("rejectConfirmBtn").disabled = !rejectChoiceValid();
+            });
+          });
+          document.getElementById("rejectCustom").addEventListener("input", function () {
+            document.getElementById("rejectConfirmBtn").disabled = !rejectChoiceValid();
+          });
+          document.getElementById("rejectCancelBtn").addEventListener("click", function () {
+            modal.classList.remove("show");
+            rejectPending = null;
+          });
+          modal.addEventListener("click", function (e) {
+            if (e.target === modal) { modal.classList.remove("show"); rejectPending = null; }
+          });
+          document.getElementById("rejectConfirmBtn").addEventListener("click", function () {
+            if (!rejectPending || !rejectChoiceValid()) return;
+            var picked = document.querySelector('input[name="reject-reason"]:checked');
+            var custom = (document.getElementById("rejectCustom").value || "").trim();
+            var extra = { reason: picked ? picked.value : "", customReason: custom };
+            var p = rejectPending;
+            modal.classList.remove("show");
+            rejectPending = null;
+            runApprovalAction(p.deal, p.action, p.resultEl, p.buttons, extra);
+          });
+        }
+        wireRejectModal();
+
+        function runApprovalAction(deal, action, resultEl, buttons, extra) {
           if (!ownerPin) {
             resultEl.className = "deal-result show err";
             resultEl.textContent = "Enter the Owner PIN above and tap Open first.";
@@ -1136,6 +1246,7 @@
           var path = action === "approve" ? "/api/approvepayment" : "/api/rejectpayment";
           var body = { ownerPin: ownerPin, dealId: id };
           if (action === "return") body.returnToSender = true;
+          if (extra) { if (extra.reason) body.reason = extra.reason; if (extra.customReason) body.customReason = extra.customReason; }
           postJson(path, body).then(function (r) {
             buttons.forEach(function (b) { b.disabled = false; });
             if (!r.ok || !r.data || !r.data.ok) {
@@ -1149,7 +1260,7 @@
               ? "Payment approved — deal started (Admin Approved). The seller can now hand over the channel."
               : action === "return"
               ? "Payment returned to sender — deal NOT started. Payment usi account mein wapas jayegi jahan se aayi thi."
-              : "Payment rejected — the deal is back to negotiating.";
+              : "Payment rejected — the deal is back to negotiating. Buyer ko reason dikhega.";
             loadPanel(false);
           }).catch(function () {
             buttons.forEach(function (b) { b.disabled = false; });
@@ -1478,6 +1589,7 @@
               if (l.deal.paymentMethod) parts.push("Paid via: " + l.deal.paymentMethod);
               if (l.deal.paymentRef) parts.push("Ref: " + l.deal.paymentRef);
               if (l.deal.paymentSender && (l.deal.paymentSender.name || l.deal.paymentSender.account)) parts.push("Payment sent from: " + (l.deal.paymentSender.name || "—") + " (" + (l.deal.paymentSender.account || l.deal.paymentSender.mobile || "—") + ")");
+              if (l.deal.paymentRejectReason) parts.push("Last reject reason: " + l.deal.paymentRejectReason);
               parts.push("Fee (5%): Rs. " + l.deal.fee + "  •  Buyer pays total: Rs. " + l.deal.total);
             } else {
               parts.push("No deal yet — payment approval tabhi aayegi jab buyer payment report kare.");
@@ -1504,12 +1616,12 @@
               var btnReject = document.createElement("button");
               btnReject.type = "button"; btnReject.className = "btn-reject"; btnReject.textContent = "Reject";
               btnApprove.addEventListener("click", function () { runApprovalAction(l.deal, "approve", result, [btnApprove, btnReject]); });
-              btnReject.addEventListener("click", function () { runApprovalAction(l.deal, "reject", result, [btnApprove, btnReject]); });
+              btnReject.addEventListener("click", function () { openRejectReason(l.deal, "reject", result, [btnApprove, btnReject]); });
               actions.appendChild(btnApprove); actions.appendChild(btnReject);
               if (l.deal.paymentSenderMismatch) {
                 var btnReturn2 = document.createElement("button");
                 btnReturn2.type = "button"; btnReturn2.className = "btn-return"; btnReturn2.textContent = "Return to Sender";
-                btnReturn2.addEventListener("click", function () { runApprovalAction(l.deal, "return", result, [btnApprove, btnReject, btnReturn2]); });
+                btnReturn2.addEventListener("click", function () { openRejectReason(l.deal, "return", result, [btnApprove, btnReject, btnReturn2]); });
                 actions.appendChild(btnReturn2);
               }
               card.appendChild(actions); card.appendChild(result);
@@ -1873,8 +1985,8 @@
               var bR = document.createElement("button"); bR.type = "button"; bR.className = "btn-reject"; bR.textContent = "Reject";
               var bT = document.createElement("button"); bT.type = "button"; bT.className = "btn-return"; bT.textContent = "✕ Reject / Return to Sender";
               bA.addEventListener("click", function () { runApprovalAction(d, "approve", result, [bA, bR, bT]); });
-              bR.addEventListener("click", function () { runApprovalAction(d, "reject", result, [bA, bR, bT]); });
-              bT.addEventListener("click", function () { runApprovalAction(d, "return", result, [bA, bR, bT]); });
+              bR.addEventListener("click", function () { openRejectReason(d, "reject", result, [bA, bR, bT]); });
+              bT.addEventListener("click", function () { openRejectReason(d, "return", result, [bA, bR, bT]); });
               acts.appendChild(bA); acts.appendChild(bR); acts.appendChild(bT);
             }
           }).catch(function () {
