@@ -26,15 +26,51 @@ const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
 const DEAL_CODE_EXPIRY_MS = 1 * 60 * 60 * 1000; // v1.4.14: code 1 HOUR (user order 5 Dec ~17:44 PKT — the old longer wait was too long in a deal)
 const APPROVAL_WINDOW_MS = 60 * 60 * 1000; // v1.4.13: 1 HOUR (user order 5 Dec ~17:15 PKT) — Admin has 1 hour to approve after buyer submits; early approve still starts the deal at once.
 const PAYMENT_WINDOW_MS = 60 * 60 * 1000; // LOCKED 5 Dec 2026 (v1.4.9, buyer-timer demo): buyer has 1 HOUR from JOINING to send the payment and press 'I Sent the Payment — Confirm'. Window starts at join (buyerJoinedAt). v1.4.14: after expiry the deal AUTO-CANCELS (expirePaymentWindow) — no re-join refresh. // LOCKED 5 Dec 2026 (v1.4.9): approval window is 1 HOUR (v1.4.13), starting the moment the buyer clicks 'I Sent the Payment'. Approve any time inside it (5 sec / 10 sec / 1 min / 2 min) — deal starts immediately. If it expires unapproved, deal goes back to negotiating; never auto-approve, never auto-release.
-const PAYMENT_METHODS = ['Easypaisa', 'JazzCash', 'Binance', 'Payoneer', 'Perfect Money', 'Bank Transfer']; // NO PayPal — user removed it (no service). // LOCKED 5 Dec 2026 (Mister Ibrahim, voice call; v1.4.14: 1 HOUR): Deal Code / Deal ID expires 1 HOUR after the seller creates the deal — ONLY while the buyer has not yet joined. Once the buyer joins, the code timer is gone; the 1-hour payment timer runs instead.
+const PAYMENT_METHODS = ['Easypaisa', 'JazzCash', 'Binance USDT', 'Bank Transfer']; // FOUR METHODS ONLY (user order, voice, 5 Dec 2026 ~20:30 PKT — SUPERSEDES the earlier list): Binance USDT, Bank, Easypaisa, JazzCash. Nothing else — the two extra methods from the earlier list were removed entirely, and the removed wallet service stays removed. Binance is labelled exactly 'Binance USDT'. // LOCKED 5 Dec 2026 (Mister Ibrahim, voice call; v1.4.14: 1 HOUR): Deal Code / Deal ID expires 1 HOUR after the seller creates the deal — ONLY while the buyer has not yet joined. Once the buyer joins, the code timer is gone; the 1-hour payment timer runs instead.
+// v1.4.16 CURRENCY + SELLER PAYMENT METHOD (user Done 5 Dec 2026 ~20:26-20:27 PKT):
+// Method drives currency — Binance USDT -> USD; Bank / Easypaisa / JazzCash -> Rs.
+// Buyer method filtering (user order 5 Dec 2026 ~20:29 PKT): seller Binance USDT -> buyer sees ONLY Binance USDT;
+// seller Rs. method (Bank/Easypaisa/JazzCash) -> buyer sees ALL THREE Rs. options (Rs. side is interchangeable).
+const PAY_METHOD_CURRENCY = { 'Easypaisa': 'Rs.', 'JazzCash': 'Rs.', 'Bank Transfer': 'Rs.', 'Binance USDT': 'USD' };
+const RS_METHODS = ['Easypaisa', 'JazzCash', 'Bank Transfer'];
+function normPayMethod(m) { return m === 'Binance' ? 'Binance USDT' : String(m || ''); } // legacy 'Binance' deals -> 'Binance USDT'
+function normCurrency(c) { return c === 'USD' ? 'USD' : 'Rs.'; } // legacy 'PKR' / anything else -> 'Rs.'
+function methodCurrency(m) { return PAY_METHOD_CURRENCY[normPayMethod(m)] || null; }
+function allowedBuyerMethods(payMethod) { // methods the buyer may use for THIS deal
+  const pm = normPayMethod(payMethod);
+  if (!pm) return PAYMENT_METHODS.slice(); // legacy deal without a seller method: all four
+  if (RS_METHODS.includes(pm)) return RS_METHODS.slice();
+  return [pm]; // Binance USDT: only Binance USDT
+}
+function validatePayDetails(method, pd) { // returns an error string, or null when OK. Required — deal cannot be created without them.
+  const m = normPayMethod(method);
+  if (!pd || typeof pd !== 'object') return 'Payment details zaroori hain — "Receive payment on" mein apni details bharein.';
+  const need = (k) => String(pd[k] || '').trim();
+  if (m === 'Bank Transfer') {
+    if (!need('holderName') || !need('bankName') || !need('iban') || !need('accountNumber')) return 'Bank details poori bharein — Account holder name, Bank name, IBAN aur Account number sab zaroori hain.';
+  } else if (m === 'Easypaisa' || m === 'JazzCash') {
+    if (!need('holderName') || !need('accountNumber')) return m + ' details poori bharein — Account holder name aur Account / Mobile number zaroori hain.';
+  } else if (m === 'Binance USDT') {
+    if (!need('holderName') || !need('usdtAddress')) return 'Binance USDT details poori bharein — Account holder name aur Binance USDT (TRC20) address zaroori hain.';
+  } else return 'Payment method chunein: Easypaisa, JazzCash, Binance USDT ya Bank Transfer.';
+  return null;
+}
+function cleanPayDetails(method, pd) { // store only the fields for this method, trimmed + length-capped
+  const m = normPayMethod(method);
+  const t = (k, n) => String((pd && pd[k]) || '').trim().slice(0, n);
+  if (m === 'Bank Transfer') return { holderName: t('holderName', 100), bankName: t('bankName', 100), iban: t('iban', 60), accountNumber: t('accountNumber', 60) };
+  if (m === 'Easypaisa' || m === 'JazzCash') return { holderName: t('holderName', 100), accountNumber: t('accountNumber', 60) };
+  if (m === 'Binance USDT') return { holderName: t('holderName', 100), usdtAddress: t('usdtAddress', 100) };
+  return {};
+}
 const AUTO_RELEASE_AFTER_7_DAYS = process.env.AUTO_RELEASE_AFTER_7_DAYS === '1'; // default OFF — needs Mister Ibrahim's decision
 const OWNER_PIN = process.env.OWNER_PIN || '';
 // App version the server expects (v1.4.9). The panel flags any account
 // whose app reports an older versionCode via /api/mydeals.
-const SERVER_APP_VERSION_CODE = 20; /* v1.4.15: matches app versionCode 20 */
-const SERVER_APP_VERSION_NAME = '1.4.15';
+const SERVER_APP_VERSION_CODE = 21; /* v1.4.16: matches app versionCode 21 */
+const SERVER_APP_VERSION_NAME = '1.4.16';
 
-const DEFAULT_SETTINGS = { appName: 'Trusted Deal', appEmail: '', currency: 'PKR' };
+const DEFAULT_SETTINGS = { appName: 'Trusted Deal', appEmail: '', currency: 'Rs.' };
 // Normalises a partial/empty db.json (e.g. the repo's `{}` seed): every missing
 // table defaults to its empty shape, so db.users etc. are never undefined.
 // A well-formed db.json is returned unchanged (same values, same order).
@@ -191,7 +227,14 @@ function adminDeal(d) {
     paymentExpiresInMs: (d.status === 'negotiating' && d.buyerId) ? Math.max(0, (paymentWindowExpiresAtOf(d) || 0) - now()) : null,
     paymentWindowExpired: isPaymentWindowExpired(d),
     buyer: buyer ? { fullName: buyer.fullName, email: buyer.email } : null,
-    seller: seller ? { fullName: seller.fullName, email: seller.email } : null };
+    /* v1.4.16 fix: the panel used to show "Buyer: [object Object]" —
+       adminDeal returned buyer/seller as OBJECTS and the panel's
+       pickText() stringified them. The panel now unwraps objects too,
+       but the server also sends plain NAME strings (buyerName /
+       sellerName) so every renderer gets a string. */
+    buyerName: buyer ? buyer.fullName : null,
+    seller: seller ? { fullName: seller.fullName, email: seller.email } : null,
+    sellerName: seller ? seller.fullName : null };
 }
 // Dispute-chat message as the app/panel sees it: who sent it (admin /
 // buyer / seller / system) without ever exposing a mobile number.
@@ -305,6 +348,13 @@ function codeInfo(d) {
 }
 function dealPublic(d) {
   return { ...d, ...codeInfo(d),
+    /* v1.4.16: currency is always 'Rs.' or 'USD' (legacy 'PKR' -> 'Rs.');
+       payMethod is the SELLER-selected method (buyer needs it for the
+       method filter). payDetails (seller's account numbers) NEVER go to
+       the app — only the Admin Panel (adminDeal) sees them. */
+    currency: normCurrency(d.currency),
+    payMethod: normPayMethod(d.payMethod) || null,
+    payDetails: undefined,
     disclaimer7Days: '7 din ke baad app zimmedar nahi hoga.',
     disclaimerAfterDone: 'Deal mukammal hone ke baad agar baad mein koi masla aaye, ya seller channel wapas le le, to is ka zimmedar app nahi hoga.',
     checkEndsInMs: d.checkEndsAt ? Math.max(0, d.checkEndsAt - now()) : null,
@@ -527,7 +577,7 @@ const routes = {
     if (!me.emailVerified) return { ok: false, error: 'Pehle apna email verify karein.' };
     const l = { id: uid(), sellerId: me.id, platform: b.platform || 'youtube',
       channelName: String(b.channelName || '').trim(), subscribers: +b.subscribers || 0,
-      price: +b.price || 0, currency: b.currency || 'PKR', status: 'listed', createdAt: now() };
+      price: +b.price || 0, currency: b.currency || 'Rs.', status: 'listed', createdAt: now() };
     if (!l.channelName || !l.price) return { ok: false, error: 'Channel name aur price zaroori hain.' };
     db.listings.push(l); saveDb(); return { ok: true, listing: l };
   },
@@ -582,13 +632,23 @@ const routes = {
     // kept exactly as before for anything that passes a chatId.
     if (!b.chatId) {
       const price = +b.price || 0;
-      if (!price || price < 1000) return { ok: false, error: 'Minimum deal Rs 1,000 hai.' };
+      /* v1.4.16: currency + seller payment method are REQUIRED (user Done
+         5 Dec 2026 ~20:26 PKT). Method drives currency — Binance USDT ->
+         USD, Bank/Easypaisa/JazzCash -> Rs. Minimum: Rs. 1,000 / USD 5
+         (USD minimum is a placeholder — the user only set Rs. 1,000). */
+      const payMethod = normPayMethod(b.payMethod);
+      if (!PAYMENT_METHODS.includes(payMethod)) return { ok: false, error: 'Payment method chunein: Easypaisa, JazzCash, Binance USDT ya Bank Transfer.' };
+      const currency = b.currency ? normCurrency(b.currency) : methodCurrency(payMethod);
+      if (methodCurrency(payMethod) !== currency) return { ok: false, error: payMethod + ' ke saath currency ' + methodCurrency(payMethod) + ' hoti hai.' };
+      const pdErr = validatePayDetails(payMethod, b.payDetails);
+      if (pdErr) return { ok: false, error: pdErr };
+      if (!price || (currency === 'USD' ? price < 5 : price < 1000)) return { ok: false, error: currency === 'USD' ? 'Minimum deal amount USD 5 hai.' : 'Minimum deal amount Rs. 1,000 hai.' };
       const fee = Math.round(price * 0.05);
       const durH = Math.min(Math.max(+b.durationHours || 168, 1), 720); // 1h – 30 days
       const d = { id: uid(), chatId: null, listingId: null, buyerId: null, sellerId: me.id,
         channelName: String(b.channelName || '').slice(0, 200), subscribers: 0,
         price, fee, total: price + fee, dealDurationHours: durH,
-        currency: 'PKR', status: 'negotiating',
+        currency: currency, payMethod: payMethod, payDetails: cleanPayDetails(payMethod, b.payDetails), status: 'negotiating',
         dealCode: newDealCode(), codeCreatedAt: now(), codeExpiresAt: now() + DEAL_CODE_EXPIRY_MS, buyerJoinedAt: null, expiredAt: null,
         paymentMethod: 'manual', paymentRef: null, paymentProof: null, approvalExpiresAt: null,
         paymentHeld: false, paidAt: null, approvedAt: null, checkEndsAt: null,
@@ -601,13 +661,19 @@ const routes = {
     const l = db.listings.find(x => x.id === c.listingId);
     if (db.deals.find(d => d.chatId === c.id && ['negotiating', 'pending-approval', 'admin-approved', 'paid-held', 'checking-7-day', 'disputed'].includes(d.status))) return { ok: false, error: 'Is chat ki deal pehle se chal rahi hai.' };
     const price = +b.price || (l ? l.price : 0);
-    if (!price || price < 1000) return { ok: false, error: 'Minimum deal Rs 1,000 hai.' };
+    const payMethod = normPayMethod(b.payMethod);
+    if (!PAYMENT_METHODS.includes(payMethod)) return { ok: false, error: 'Payment method chunein: Easypaisa, JazzCash, Binance USDT ya Bank Transfer.' };
+    const currency = b.currency ? normCurrency(b.currency) : methodCurrency(payMethod);
+    if (methodCurrency(payMethod) !== currency) return { ok: false, error: payMethod + ' ke saath currency ' + methodCurrency(payMethod) + ' hoti hai.' };
+    const pdErr = validatePayDetails(payMethod, b.payDetails);
+    if (pdErr) return { ok: false, error: pdErr };
+    if (!price || (currency === 'USD' ? price < 5 : price < 1000)) return { ok: false, error: currency === 'USD' ? 'Minimum deal USD 5 hai.' : 'Minimum deal Rs 1,000 hai.' };
     const fee = Math.round(price * 0.05);
     const durH = Math.min(Math.max(+b.durationHours || 168, 1), 720); // 1h – 30 days
     const d = { id: uid(), chatId: c.id, listingId: c.listingId, buyerId: c.buyerId, sellerId: c.sellerId,
       channelName: l ? l.channelName : '', subscribers: l ? l.subscribers : 0,
       price, fee, total: price + fee, dealDurationHours: durH,
-      currency: 'PKR', status: 'negotiating',
+      currency: currency, payMethod: payMethod, payDetails: cleanPayDetails(payMethod, b.payDetails), status: 'negotiating',
       dealCode: newDealCode(), codeCreatedAt: now(), codeExpiresAt: now() + DEAL_CODE_EXPIRY_MS, buyerJoinedAt: null, expiredAt: null,
       paymentMethod: 'manual', paymentRef: null, paymentProof: null, approvalExpiresAt: null,
       paymentHeld: false, paidAt: null, approvedAt: null, checkEndsAt: null,
@@ -615,7 +681,7 @@ const routes = {
       doneAt: null, doneBy: null, disputeReason: null, disputeChatId: null, createdAt: now() };
     db.deals.push(d);
     if (l) l.status = 'in-deal';
-    db.messages.push({ id: uid(), chatId: c.id, senderId: 'system', text: 'Deal tay ho gayi: ' + d.price + ' PKR — buyer pehle Trusted Deal ko payment karega. Deal code ' + d.dealCode + ' 1 ghante tak valid hai — is ke baad code expire ho jayega.', type: 'deal', createdAt: now() });
+    db.messages.push({ id: uid(), chatId: c.id, senderId: 'system', text: 'Deal tay ho gayi: ' + normCurrency(d.currency) + ' ' + d.price + ' — buyer pehle Trusted Deal ko payment karega. Deal code ' + d.dealCode + ' 1 ghante tak valid hai — is ke baad code expire ho jayega.', type: 'deal', createdAt: now() });
     saveDb(); return { ok: true, deal: dealPublic(d) };
   },
   // v1.4.9: my server deals (buyer or seller). The app syncs from here —
@@ -652,11 +718,24 @@ const routes = {
     if (d.buyerId !== me.id && d.sellerId !== me.id) return { ok: false, error: 'Ye deal aap ki nahi hai.' };
     if (me.id === d.sellerId && (d.buyerId || d.buyerJoinedAt)) return { ok: false, error: 'Buyer join ke baad seller deal cancel nahi kar sakta — Admin se rabta karein.' };
     if (!['negotiating', 'pending-approval', 'admin-approved'].includes(d.status)) return { ok: false, error: 'Is stage par deal cancel nahi ho sakti.' };
+    // v1.4.16 (user order 5 Dec ~19:51 PKT): buyer Cancel AFTER admin
+    // approval does NOT cancel at once — the seller must first take the
+    // channel back IN THE APP (deal chat, "Channel wapas le liya"), then
+    // Admin refunds the buyer from the Approval screen. NO WhatsApp
+    // anywhere in this flow. Payment stays held until the refund.
+    if (d.status === 'admin-approved' && me.id === d.buyerId) {
+      d.status = 'cancel-requested';
+      d.cancel = { by: 'buyer', reason: String(b.reason || '').slice(0, 300), refund: d.total || 0, at: now() };
+      saveDb();
+      if (d.chatId) db.messages.push({ id: uid(), chatId: d.chatId, senderId: 'system', text: 'Buyer ne Cancel dabba diya — seller deal chat mein "Channel wapas le liya" dabaye, phir Admin buyer ko FULL refund dega (' + normCurrency(d.currency) + ' ' + (d.total || 0) + ', amount + 5% fee, 24 ghante mein).', type: 'system', createdAt: now() });
+      dealThreadMessage(d, 'system', 'Buyer ne Cancel kiya — seller channel wapas le, phir Admin refund karega.', 'system');
+      saveDb(); return { ok: true, deal: dealPublic(d) };
+    }
     const refund = (d.status === 'pending-approval' || d.status === 'admin-approved') ? (d.total || 0) : 0;
     d.status = 'cancelled'; d.paymentHeld = false; d.cancel = { by: me.id === d.sellerId ? 'seller' : 'buyer', reason: String(b.reason || '').slice(0, 300), refund, at: now() };
     const l = db.listings.find(x => x.id === d.listingId); if (l && l.status === 'in-deal') l.status = 'listed';
     saveDb();
-    if (d.chatId) db.messages.push({ id: uid(), chatId: d.chatId, senderId: 'system', text: 'Deal cancel ho gayi.' + (refund > 0 ? ' Buyer ko FULL refund ' + refund + ' PKR (amount + 5% fee) 24 ghante mein milega.' : ''), type: 'system', createdAt: now() });
+    if (d.chatId) db.messages.push({ id: uid(), chatId: d.chatId, senderId: 'system', text: 'Deal cancel ho gayi.' + (refund > 0 ? ' Buyer ko FULL refund ' + normCurrency(d.currency) + ' ' + refund + ' (amount + 5% fee) 24 ghante mein milega.' : ''), type: 'system', createdAt: now() });
     saveDb(); return { ok: true, deal: dealPublic(d) };
   },
   'GET /api/getdeal': (b, q) => {
@@ -717,8 +796,14 @@ const routes = {
     if (d.status !== 'negotiating') return { ok: false, error: 'Deal is stage par nahi hai.' };
     if (expirePaymentWindow(d)) return { ok: false, error: 'Payment ka 1 ghante ka time khatam ho gaya — deal auto-cancel ho gayi hai.' };
     if (d.status === 'cancelled') return { ok: false, error: 'Deal cancel ho gayi hai.' };
-    const method = String(b.paymentMethod || '');
-    if (!PAYMENT_METHODS.includes(method) && method !== 'manual') return { ok: false, error: 'Payment method chunein: Easypaisa, JazzCash, Binance, Payoneer, Perfect Money ya Bank Transfer.' };
+    const method = normPayMethod(String(b.paymentMethod || ''));
+    if (!PAYMENT_METHODS.includes(method) && method !== 'manual') return { ok: false, error: 'Payment method chunein: Easypaisa, JazzCash, Binance USDT ya Bank Transfer.' };
+    /* v1.4.16 BUYER METHOD FILTER (user order 5 Dec 2026 ~20:29 PKT, four
+       methods only 20:30 PKT): seller Binance USDT -> buyer ONLY Binance
+       USDT; seller Rs. method -> buyer any of the three Rs. options.
+       The app hides the other methods; the server rejects them too. */
+    const allowed = allowedBuyerMethods(d.payMethod);
+    if (method !== 'manual' && d.payMethod && !allowed.includes(method)) return { ok: false, error: 'Seller ne ' + normPayMethod(d.payMethod) + ' select kiya hai — buyer sirf ' + allowed.join(' ya ') + ' se payment bhej sakta hai.' };
     // v1.4.12: NO typed Transaction ID any more — the screenshot is the only
     // proof. paymentRef is optional ('' when absent); the Transaction ID is
     // read from the screenshot by Admin.
@@ -750,7 +835,7 @@ const routes = {
     d.paymentReturned = false; d.paymentReturnTo = null; d.paymentReturnAt = null;
     saveDb();
     if (d.chatId) db.messages.push({ id: uid(), chatId: d.chatId, senderId: 'system', text: 'Buyer ne payment bhej di hai (' + d.paymentMethod + ')' + (d.paymentSenderMismatch ? ' — ⚠ sender buyer ke apne account se match nahi kar raha, Admin check karega.' : '') + ' Admin approval ka intezar hai (1 ghanta) — tab tak seller channel na de.', type: 'payment', createdAt: now() });
-    dealThreadMessage(d, 'system', 'Buyer ne payment report ki: ' + d.paymentMethod + (d.paymentRef ? ' • Txn ' + d.paymentRef : ' • Txn ID screenshot mein hai') + ' • Total Rs ' + d.total + ' (amount Rs ' + d.price + ' + fee Rs ' + d.fee + ') • Sender: ' + (d.paymentSender.name || '—') + ' (' + (d.paymentSender.account || d.paymentSender.mobile || '—') + ')' + (d.paymentSenderMismatch ? ' • ⚠ sender buyer ke apne account se match nahi kar raha' : ''), 'payment');
+    dealThreadMessage(d, 'system', 'Buyer ne payment report ki: ' + d.paymentMethod + (d.paymentRef ? ' • Txn ' + d.paymentRef : ' • Txn ID screenshot mein hai') + ' • Total ' + normCurrency(d.currency) + ' ' + d.total + ' (amount ' + normCurrency(d.currency) + ' ' + d.price + ' + fee ' + normCurrency(d.currency) + ' ' + d.fee + ') • Sender: ' + (d.paymentSender.name || '—') + ' (' + (d.paymentSender.account || d.paymentSender.mobile || '—') + ')' + (d.paymentSenderMismatch ? ' • ⚠ sender buyer ke apne account se match nahi kar raha' : ''), 'payment');
     saveDb();
     return { ok: true, deal: dealPublic(d) };
   },
@@ -820,15 +905,38 @@ const routes = {
   // Locked rule: deal time is only the MAXIMUM check time — early Confirm
   // releases immediately (no waiting for the full duration). Works for the
   // new admin-approved state and the legacy checking-7-day state.
+  // v1.4.16 MANUAL RELEASE (user order 5 Dec ~19:50 PKT): buyer Confirm
+  // NO LONGER auto-releases the payment. The deal becomes
+  // 'buyer-confirmed' and waits in the Admin Panel Approval screen
+  // until Admin taps "Release to seller" (/api/adminrelease). The
+  // payment stays held; nothing is marked done here.
   'POST /api/markdone': (b) => {
     const me = auth(null, b); if (!me) return { ok: false, error: 'Login karein.' }; const bc = blockedCheck(me); if (bc) return bc;
     const d = getDeal(b.dealId); if (!d) return { ok: false, error: 'Deal nahi mili.' };
     if (d.buyerId !== me.id) return { ok: false, error: 'Sirf buyer Done daba sakta hai.' };
     if (expireCheckTimer(d)) return { ok: false, error: 'Deal ka time khatam ho gaya — deal expire ho gayi.' };
     if (!['admin-approved', 'checking-7-day'].includes(d.status)) return { ok: false, error: 'Deal check stage par nahi hai.' };
-    d.status = 'done'; d.doneAt = now(); d.doneBy = me.id; d.paymentHeld = false; saveDb();
-    const l = db.listings.find(x => x.id === d.listingId); if (l) l.status = 'sold'; saveDb();
-    db.messages.push({ id: uid(), chatId: d.chatId, senderId: 'system', text: 'Buyer ne Channel Deal Confirm dabaa diya — payment seller ko release kar di gayi. Deal mukammal hone ke baad app zimmedar nahi hoga.', type: 'system', createdAt: now() }); saveDb();
+    d.status = 'buyer-confirmed'; d.buyerConfirmedAt = now(); saveDb();
+    db.messages.push({ id: uid(), chatId: d.chatId, senderId: 'system', text: 'Buyer ne Confirm kar diya — channel mil gaya. Admin ab payment seller ko release karega.', type: 'system', createdAt: now() }); saveDb();
+    dealThreadMessage(d, 'system', 'Buyer ne Confirm kar diya — ' + (d.dealCode || d.id), 'system');
+    saveDb();
+    return { ok: true, deal: dealPublic(d) };
+  },
+  // v1.4.16 — seller takes the channel back IN THE APP (user order 5 Dec
+  // ~19:55 PKT, HARD RULE: NO WhatsApp anywhere in this flow). Only the
+  // seller, only when the buyer cancelled after approval
+  // ('cancel-requested'). The deal becomes 'channel-returned' and the
+  // Admin Panel Approval screen then shows the red "Refund to buyer"
+  // button. The seller taps "Channel wapas le liya" in the deal chat.
+  'POST /api/sellerreturn': (b) => {
+    const me = auth(null, b); if (!me) return { ok: false, error: 'Login karein.' }; const bc = blockedCheck(me); if (bc) return bc;
+    const d = getDeal(b.dealId); if (!d) return { ok: false, error: 'Deal nahi mili.' };
+    if (d.sellerId !== me.id) return { ok: false, error: 'Sirf seller channel wapas le sakta hai.' };
+    if (d.status !== 'cancel-requested') return { ok: false, error: 'Is deal mein channel wapas lene ka step nahi hai.' };
+    d.status = 'channel-returned'; d.sellerReturnedAt = now(); saveDb();
+    if (d.chatId) db.messages.push({ id: uid(), chatId: d.chatId, senderId: 'system', text: 'Seller ne channel wapas le liya. Admin ab buyer ko FULL refund dega (' + normCurrency(d.currency) + ' ' + ((d.cancel && d.cancel.refund) || d.total || 0) + ', amount + 5% fee, 24 ghante mein).', type: 'system', createdAt: now() }); saveDb();
+    dealThreadMessage(d, 'system', 'Seller ne channel wapas le liya — Admin refund karega.', 'system');
+    saveDb();
     return { ok: true, deal: dealPublic(d) };
   },
   // Buyer taps Dispute -> payment FREEZES and a SEPARATE dispute chat opens
@@ -871,6 +979,39 @@ const routes = {
     if (!text && !att) return { ok: false, error: 'Message ya proof file zaroori hai.' };
     const m = { id: uid(), chatId: d.disputeChatId, senderId: me.id, text, type: att ? 'proof' : 'text', attachment: att, createdAt: now() };
     db.messages.push(m); saveDb(); return { ok: true, message: disputeMessagePublic(m) };
+  },
+  // v1.4.16 MANUAL RELEASE (user order 5 Dec ~19:50 PKT): Admin releases
+  // the payment to the seller ONLY after the buyer confirmed receipt
+  // ('buyer-confirmed'). This replaces the old auto-release on buyer
+  // Confirm. Only the Owner PIN can call it.
+  'POST /api/adminrelease': (b) => {
+    if (!OWNER_PIN || b.ownerPin !== OWNER_PIN) return { ok: false, error: 'Owner PIN ghalat hai.' };
+    const d = getDeal(b.dealId); if (!d) return { ok: false, error: 'Deal nahi mili.' };
+    if (d.status !== 'buyer-confirmed') return { ok: false, error: 'Deal buyer-confirmed stage par nahi hai — pehle buyer Confirm kare.' };
+    d.status = 'done'; d.doneAt = now(); d.doneBy = 'owner'; d.paymentHeld = false; saveDb();
+    const l = db.listings.find(x => x.id === d.listingId); if (l) l.status = 'sold'; saveDb();
+    db.messages.push({ id: uid(), chatId: d.chatId, senderId: 'system', text: 'Admin ne payment seller ko release kar di. Deal mukammal hone ke baad app zimmedar nahi hoga.', type: 'system', createdAt: now() }); saveDb();
+    dealThreadMessage(d, 'system', 'Admin ne payment seller ko release kar di — ' + (d.dealCode || d.id), 'system');
+    saveDb();
+    return { ok: true, deal: dealPublic(d) };
+  },
+  // v1.4.16 — Admin refunds the buyer AFTER the seller took the channel
+  // back in-chat ('channel-returned'). The money itself is returned
+  // manually by Admin; the app records the refund. Refund button is
+  // shown in the panel ONLY after the seller's in-chat confirmation.
+  'POST /api/adminrefund': (b) => {
+    if (!OWNER_PIN || b.ownerPin !== OWNER_PIN) return { ok: false, error: 'Owner PIN ghalat hai.' };
+    const d = getDeal(b.dealId); if (!d) return { ok: false, error: 'Deal nahi mili.' };
+    if (d.status !== 'channel-returned') return { ok: false, error: 'Deal channel-returned stage par nahi hai — pehle seller channel wapas le.' };
+    const refund = (d.cancel && d.cancel.refund) || d.total || 0;
+    d.status = 'refunded'; d.paymentHeld = false;
+    d.cancel = { ...(d.cancel || {}), by: 'buyer', refund, at: (d.cancel && d.cancel.at) || now(), refundedAt: now() };
+    saveDb();
+    const l = db.listings.find(x => x.id === d.listingId); if (l && l.status === 'in-deal') l.status = 'listed'; saveDb();
+    db.messages.push({ id: uid(), chatId: d.chatId, senderId: 'system', text: 'Admin ne buyer ko FULL refund kar diya (' + normCurrency(d.currency) + ' ' + refund + ', amount + 5% fee). Deal cancel ho gayi.', type: 'system', createdAt: now() }); saveDb();
+    dealThreadMessage(d, 'system', 'Admin ne buyer ko refund kar diya (' + normCurrency(d.currency) + ' ' + refund + ') — ' + (d.dealCode || d.id), 'system');
+    saveDb();
+    return { ok: true, deal: dealPublic(d) };
   },
   // Owner resolves a dispute: release to seller OR refund to buyer.
   // Owner-only call allowed: a valid OWNER_PIN alone is enough (admin panel has
@@ -950,7 +1091,12 @@ const routes = {
     });
     return { ok: true, serverOk: true, serverVersion: { code: SERVER_APP_VERSION_CODE, name: SERVER_APP_VERSION_NAME },
       problems, issues: db.issues.filter(i => !i.resolved).sort((a, c) => c.createdAt - a.createdAt),
-      counts: { users: verifiedUsers().length, deals: db.deals.length, pendingApprovals: db.deals.filter(d => d.status === 'pending-approval').length, supportOpen: db.supportRequests.filter(x => x.status === 'open').length } };
+      counts: { users: verifiedUsers().length, deals: db.deals.length, pendingApprovals: db.deals.filter(d => d.status === 'pending-approval').length,
+        /* v1.4.16: Approval box = everything needing Admin action in the
+           Approval screen — pending payment approvals + buyer-confirmed
+           (release) + cancel-requested / channel-returned (refund). */
+        approvals: db.deals.filter(d => ['pending-approval', 'buyer-confirmed', 'cancel-requested', 'channel-returned'].includes(d.status)).length,
+        supportOpen: db.supportRequests.filter(x => x.status === 'open').length } };
   },
   'POST /api/adminissues': (b) => {
     if (!ownerOk(b)) return { ok: false, error: 'Owner PIN ghalat hai.' };
