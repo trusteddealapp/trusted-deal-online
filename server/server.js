@@ -67,8 +67,8 @@ const AUTO_RELEASE_AFTER_7_DAYS = process.env.AUTO_RELEASE_AFTER_7_DAYS === '1';
 const OWNER_PIN = process.env.OWNER_PIN || '';
 // App version the server expects (v1.4.9). The panel flags any account
 // whose app reports an older versionCode via /api/mydeals.
-const SERVER_APP_VERSION_CODE = 23; /* v1.4.18: matches app versionCode 23 */
-const SERVER_APP_VERSION_NAME = '1.4.18';
+const SERVER_APP_VERSION_CODE = 24; /* v1.4.19: matches app versionCode 24 */
+const SERVER_APP_VERSION_NAME = '1.4.19';
 
 const DEFAULT_SETTINGS = { appName: 'Trusted Deal', appEmail: '', currency: 'Rs.' };
 // Normalises a partial/empty db.json (e.g. the repo's `{}` seed): every missing
@@ -1154,20 +1154,35 @@ const routes = {
     if (!ownerOk(b)) return { ok: false, error: 'Owner PIN ghalat hai.' };
     const d = getDeal(b.dealId); if (!d) return { ok: false, error: 'Deal nahi mili.' };
     expireApproval(d); expirePaymentWindow(d); expireCheckTimer(d);
-    let msgs = db.dealMessages.filter(m => m.dealId === d.id).map(m => dealThreadPublic(d, m));
-    if (d.chatId) msgs = msgs.concat(db.messages.filter(m => m.chatId === d.chatId).map(disputeMessagePublic));
-    if (d.disputeChatId) msgs = msgs.concat(db.messages.filter(m => m.chatId === d.disputeChatId).map(disputeMessagePublic));
+    let msgs = db.dealMessages.filter(m => m.dealId === d.id).map(m => ({ ...dealThreadPublic(d, m), _src: 'thread' }));
+    if (d.chatId) msgs = msgs.concat(db.messages.filter(m => m.chatId === d.chatId).map(m => ({ ...disputeMessagePublic(m), _src: 'chat' })));
+    if (d.disputeChatId) msgs = msgs.concat(db.messages.filter(m => m.chatId === d.disputeChatId).map(m => ({ ...disputeMessagePublic(m), _src: 'dispute' })));
     msgs.sort((a, c) => a.createdAt - c.createdAt);
+    /* v1.4.19 — DUPLICATE FIX (user screenshot 5 Dec 2026 ~22:40 PKT):
+       one inbox send used to fan out into THREE stores, so the same
+       admin text showed TWICE in the dispute chat and THREE times here.
+       Collapse copies that share senderId + text + createdAt (within 2s)
+       but live in DIFFERENT stores; two genuinely identical messages in
+       the SAME store are kept. The dispute chat itself reads its own
+       store directly, so it shows each message exactly once. */
+    const seen = [];
+    msgs = msgs.filter(m => {
+      const dup = seen.find(s => s._src !== m._src && s.senderId === m.senderId && s.text === m.text && Math.abs(s.createdAt - m.createdAt) <= 2000);
+      if (dup) return false;
+      seen.push(m); return true;
+    }).map(m => { const { _src, ...rest } = m; return rest; });
     return { ok: true, deal: adminDeal(d), messages: msgs };
   },
   'POST /api/adminsenddealmessage': (b) => {
     if (!ownerOk(b)) return { ok: false, error: 'Owner PIN ghalat hai.' };
     const d = getDeal(b.dealId); if (!d) return { ok: false, error: 'Deal nahi mili.' };
     const text = String(b.text || '').trim(); if (!text) return { ok: false, error: 'Message khali hai.' };
+    /* v1.4.19 — DUPLICATE FIX: this used to fan out ONE send into THREE
+       stores (dealMessages + deal chat + dispute chat), so the admin's
+       message appeared TWICE in the dispute chat. Now it is written
+       ONCE, to the thread store (dealMessages) — the app deal chat reads
+       exactly that store, so buyer/seller still see it. */
     const m = dealThreadMessage(d, 'admin', text, 'text');
-    if (d.chatId) db.messages.push({ id: uid(), chatId: d.chatId, senderId: 'admin', text, type: 'text', createdAt: now() });
-    if (d.disputeChatId) db.messages.push({ id: uid(), chatId: d.disputeChatId, senderId: 'admin', text, type: 'text', createdAt: now() });
-    saveDb();
     return { ok: true, message: dealThreadPublic(d, m) };
   },
 
@@ -1178,9 +1193,16 @@ const routes = {
       const d = getDeal(c.dealId);
       const buyer = db.users.find(u => u.id === c.buyerId);
       const seller = db.users.find(u => u.id === c.sellerId);
-      return { chatId: c.id, dealId: c.dealId, dealStatus: d ? d.status : null,
-        price: d ? d.price : null, channelName: d ? d.channelName : '',
+      /* v1.4.19 — TD CODE EVERYWHERE: the panel showed "Deal
+         c66a91ea…" (hex id) because this payload carried NO dealCode
+         at all. dealCode + sellerId/buyerId + amounts now travel with
+         every dispute row, so the panel never falls back to the hex id. */
+      return { chatId: c.id, dealId: c.dealId, dealCode: d ? (d.dealCode || ensureDealCode(d).dealCode) : null,
+        dealStatus: d ? d.status : null,
+        price: d ? d.price : null, fee: d ? d.fee : null, total: d ? d.total : null, currency: d ? (d.currency || 'Rs.') : 'Rs.',
+        channelName: d ? d.channelName : '',
         disputeReason: d ? d.disputeReason : null,
+        buyerId: c.buyerId, sellerId: c.sellerId,
         buyer: buyer ? { fullName: buyer.fullName, email: buyer.email } : null,
         seller: seller ? { fullName: seller.fullName, email: seller.email } : null,
         lastMessage: db.messages.filter(m => m.chatId === c.id).slice(-1)[0] || null,
@@ -1191,7 +1213,7 @@ const routes = {
   'POST /api/admindisputemessages': (b) => {
     if (!ownerOk(b)) return { ok: false, error: 'Owner PIN ghalat hai.' };
     const d = getDeal(b.dealId); if (!d || !d.disputeChatId) return { ok: false, error: 'Dispute chat nahi mili.' };
-    return { ok: true, dealId: d.id, dealStatus: d.status, messages: db.messages.filter(m => m.chatId === d.disputeChatId).map(disputeMessagePublic) };
+    return { ok: true, dealId: d.id, dealCode: d.dealCode || ensureDealCode(d).dealCode, dealStatus: d.status, messages: db.messages.filter(m => m.chatId === d.disputeChatId).map(disputeMessagePublic) };
   },
   // Admin replies inside the dispute chat (from the Owner Panel).
   'POST /api/adminsendmessage': (b) => {
@@ -1225,13 +1247,19 @@ const routes = {
     if (!ownerOk(b)) return { ok: false, error: 'Owner PIN ghalat hai.' };
     return { ok: true, chats: verifiedUsers().map(u => {
       const msgs = db.directMessages.filter(m => m.userId === u.id);
+      /* v1.4.19 — UNREAD BADGE (Normal chat rows): messages the user sent
+         since the admin last opened that thread (directReadAt). The
+         panel shows "N message(s)" only where this is > 0. */
+      const unreadCount = msgs.filter(m => m.senderId === u.id && m.createdAt > (u.directReadAt || 0)).length;
       return { userId: u.id, fullName: u.fullName, email: u.email, blocked: u.blocked,
-        messagesCount: msgs.length, lastMessage: msgs.slice(-1)[0] ? directMessagePublic(msgs.slice(-1)[0]) : null };
+        messagesCount: msgs.length, unreadCount: unreadCount,
+        lastMessage: msgs.slice(-1)[0] ? directMessagePublic(msgs.slice(-1)[0]) : null };
     }) };
   },
   'POST /api/admindirectmessages': (b) => {
     if (!ownerOk(b)) return { ok: false, error: 'Owner PIN ghalat hai.' };
     const u = db.users.find(x => x.id === b.userId); if (!u) return { ok: false, error: 'User nahi mila.' };
+    u.directReadAt = now(); saveDb(); // admin opened the thread — unread badge clears
     return { ok: true, user: adminUser(u), messages: db.directMessages.filter(m => m.userId === u.id).map(directMessagePublic) };
   },
   'POST /api/adminsenddirect': (b) => {
@@ -1239,7 +1267,7 @@ const routes = {
     const u = db.users.find(x => x.id === b.userId); if (!u) return { ok: false, error: 'User nahi mila.' };
     const text = String(b.text || '').trim(); if (!text) return { ok: false, error: 'Message khali hai.' };
     const m = { id: uid(), userId: u.id, senderId: 'admin', text, type: 'text', createdAt: now() };
-    db.directMessages.push(m); saveDb(); return { ok: true, message: directMessagePublic(m) };
+    db.directMessages.push(m); u.directReadAt = now(); saveDb(); return { ok: true, message: directMessagePublic(m) };
   },
   // User side of the direct admin chat (app): read + send, seen as Admin.
   'GET /api/directmessages': (b) => {
@@ -1288,6 +1316,7 @@ const routes = {
       dealsByUser: dealsByUser(),
       pendingApprovals: db.deals.filter(d => d.status === 'pending-approval').map(adminDeal),
       disputes: db.chats.filter(c => c.type === 'dispute').map(c => ({ chatId: c.id, dealId: c.dealId,
+        dealCode: (getDeal(c.dealId) || {}).dealCode || null, // v1.4.19 — TD code, never hex id
         dealStatus: (getDeal(c.dealId) || {}).status || null,
         lastMessage: db.messages.filter(m => m.chatId === c.id).slice(-1)[0] || null })) };
   },
