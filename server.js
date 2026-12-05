@@ -23,6 +23,7 @@ const ALLOW_TEST_OTP = process.env.ALLOW_TEST_OTP === '1';
 const OTP_MINUTES = 10; // code valid 10 min; the 60-sec resend TIMER is client-side
 const OTP_RESEND_SECONDS = 60; // server also refuses a resend inside 60 sec
 const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
+const DEAL_CODE_EXPIRY_MS = 12 * 60 * 60 * 1000; // LOCKED 5 Dec 2026 (Mister Ibrahim, voice call): Deal Code / Deal ID expires 12 HOURS after the seller creates the deal — ONLY while the buyer has not yet joined/paid. Once the buyer joins and pays, the code timer no longer applies; the deal's own timer (1h-30d, seller-chosen) runs instead.
 const AUTO_RELEASE_AFTER_7_DAYS = process.env.AUTO_RELEASE_AFTER_7_DAYS === '1'; // default OFF — needs Mister Ibrahim's decision
 const OWNER_PIN = process.env.OWNER_PIN || '';
 
@@ -103,9 +104,10 @@ function directMessagePublic(m) {
     senderName: m.senderId === 'admin' ? 'Admin (Mister Ibrahim)' : (u ? u.fullName : null) };
 }
 function adminDeal(d) {
+  expireDealCode(d);
   const buyer = db.users.find(u => u.id === d.buyerId);
   const seller = db.users.find(u => u.id === d.sellerId);
-  return { ...d,
+  return { ...d, ...codeInfo(d),
     buyer: buyer ? { fullName: buyer.fullName, email: buyer.email } : null,
     seller: seller ? { fullName: seller.fullName, email: seller.email } : null };
 }
@@ -144,8 +146,34 @@ async function sendEmailHttps(to, subject, text) {
 }
 
 function getDeal(id) { return db.deals.find(d => d.id === id); }
+// ---------- deal code expiry (12 hours, locked 5 Dec 2026) ----------
+function newDealCode() { let c; do { c = 'TD-' + (100000 + Math.floor(Math.random() * 900000)); } while (db.deals.some(d => d.dealCode === c)); return c; }
+function normalizeDealCode(v) { const t = String(v || '').trim().toUpperCase(); if (!t) return ''; if (/^TD-\d{6}$/.test(t)) return t; if (/^\d{6}$/.test(t)) return 'TD-' + t; return t; }
+function codeExpiresAtOf(d) { return d.codeExpiresAt || (d.createdAt + DEAL_CODE_EXPIRY_MS); }
+// Deals created before the code system get a code + a 12h window counted
+// from their creation time, so old deals behave exactly the same.
+function ensureDealCode(d) { if (!d.dealCode) { d.dealCode = newDealCode(); d.codeCreatedAt = d.createdAt; d.codeExpiresAt = codeExpiresAtOf(d); saveDb(); } return d; }
+function isCodeExpired(d) { return d.status === 'negotiating' && now() >= codeExpiresAtOf(d); }
+// Lazy expiry: ONLY 'negotiating' deals (buyer has not paid/reported yet)
+// can expire. Paid / approved / checking / disputed / done deals are NEVER
+// expired by the code timer.
+function expireDealCode(d) {
+  if (!d || !isCodeExpired(d)) return false;
+  ensureDealCode(d);
+  d.status = 'expired'; d.expiredAt = now(); saveDb();
+  const l = db.listings.find(x => x.id === d.listingId); if (l && l.status === 'in-deal') { l.status = 'listed'; saveDb(); }
+  db.messages.push({ id: uid(), chatId: d.chatId, senderId: 'system', text: 'Deal code expire ho gaya (12 ghante) — buyer ne join/payment nahi ki. Seller naya code bana sakta hai, deal dobara banane ki zaroorat nahi.', type: 'system', createdAt: now() }); saveDb();
+  return true;
+}
+function codeInfo(d) {
+  ensureDealCode(d);
+  const exp = codeExpiresAtOf(d);
+  return { dealCode: d.dealCode, codeExpiresAt: exp,
+    codeExpiresInMs: d.status === 'negotiating' ? Math.max(0, exp - now()) : null,
+    codeExpired: d.status === 'expired' || isCodeExpired(d) };
+}
 function dealPublic(d) {
-  return { ...d,
+  return { ...d, ...codeInfo(d),
     disclaimer7Days: '7 din ke baad app zimmedar nahi hoga.',
     disclaimerAfterDone: 'Deal mukammal hone ke baad agar baad mein koi masla aaye, ya seller channel wapas le le, to is ka zimmedar app nahi hoga.',
     checkEndsInMs: d.checkEndsAt ? Math.max(0, d.checkEndsAt - now()) : null };
@@ -293,18 +321,53 @@ const routes = {
       channelName: l ? l.channelName : '', subscribers: l ? l.subscribers : 0,
       price, fee, total: price + fee, dealDurationHours: durH,
       currency: 'PKR', status: 'negotiating',
+      dealCode: newDealCode(), codeCreatedAt: now(), codeExpiresAt: now() + DEAL_CODE_EXPIRY_MS, buyerJoinedAt: null, expiredAt: null,
       paymentMethod: 'manual', paymentRef: null, paymentHeld: false, paidAt: null, approvedAt: null, checkEndsAt: null,
       doneAt: null, doneBy: null, disputeReason: null, disputeChatId: null, createdAt: now() };
     db.deals.push(d);
     if (l) l.status = 'in-deal';
-    db.messages.push({ id: uid(), chatId: c.id, senderId: 'system', text: 'Deal tay ho gayi: ' + d.price + ' PKR — buyer pehle Trusted Deal ko payment karega.', type: 'deal', createdAt: now() });
+    db.messages.push({ id: uid(), chatId: c.id, senderId: 'system', text: 'Deal tay ho gayi: ' + d.price + ' PKR — buyer pehle Trusted Deal ko payment karega. Deal code ' + d.dealCode + ' 12 ghante tak valid hai — is ke baad code expire ho jayega.', type: 'deal', createdAt: now() });
     saveDb(); return { ok: true, deal: dealPublic(d) };
   },
   'GET /api/getdeal': (b, q) => {
     const me = auth(null, b); if (!me) return { ok: false, error: 'Login karein.' }; const bc = blockedCheck(me); if (bc) return bc;
     const d = getDeal(q.dealId); if (!d) return { ok: false, error: 'Deal nahi mili.' };
     if (d.buyerId !== me.id && d.sellerId !== me.id) return { ok: false, error: 'Ye deal aap ki nahi hai.' };
-    maybeAutoRelease(d); return { ok: true, deal: dealPublic(d) };
+    expireDealCode(d); maybeAutoRelease(d); return { ok: true, deal: dealPublic(d) };
+  },
+  // ---------- deal code: join by Deal ID + regenerate (12h expiry) ----------
+  // Buyer enters the seller's Deal Code (TD-xxxxxx). Works only while the
+  // code is still valid (12h from creation) and the deal is still
+  // negotiating. An expired code is rejected — the seller must regenerate.
+  'POST /api/joindeal': (b) => {
+    const me = auth(null, b); if (!me) return { ok: false, error: 'Login karein.' }; const bc = blockedCheck(me); if (bc) return bc;
+    const code = normalizeDealCode(b.dealCode || b.code || b.dealId || b.id);
+    if (!code) return { ok: false, error: 'Deal code likhein.' };
+    const d = db.deals.find(x => x.dealCode === code || x.id === code);
+    if (!d) return { ok: false, error: 'Deal code nahi mila — seller se sahi Deal ID lein.' };
+    if (expireDealCode(d)) return { ok: false, error: 'Deal code expire ho gaya hai (12 ghante). Seller se naya code lein.' };
+    if (d.status === 'expired') return { ok: false, error: 'Deal code expire ho gaya hai (12 ghante). Seller se naya code lein.' };
+    if (me.id === d.sellerId) return { ok: true, deal: dealPublic(d), joined: false, note: 'Ye aap ki apni deal hai.' };
+    if (me.id !== d.buyerId) return { ok: false, error: 'Ye deal aap ke liye nahi hai — seller se sahi code lein.' };
+    if (d.status !== 'negotiating') return { ok: true, deal: dealPublic(d), joined: true };
+    if (!d.buyerJoinedAt) { d.buyerJoinedAt = now(); saveDb(); }
+    return { ok: true, deal: dealPublic(d), joined: true };
+  },
+  // Seller regenerates the code for an expired (or still pending) deal:
+  // one tap, new TD-xxxxxx, fresh 12 hours, SAME deal — no need to
+  // recreate it. Paid / approved / checking / disputed / done deals cannot
+  // regenerate (their code no longer matters).
+  'POST /api/regeneratedealcode': (b) => {
+    const me = auth(null, b); if (!me) return { ok: false, error: 'Login karein.' }; const bc = blockedCheck(me); if (bc) return bc;
+    const d = getDeal(b.dealId); if (!d) return { ok: false, error: 'Deal nahi mili.' };
+    if (d.sellerId !== me.id) return { ok: false, error: 'Sirf seller naya code bana sakta hai.' };
+    expireDealCode(d);
+    if (!['negotiating', 'expired'].includes(d.status)) return { ok: false, error: 'Is deal ka code dobara nahi ban sakta — deal pehle se paid/start ho chuki hai.' };
+    d.dealCode = newDealCode(); d.codeCreatedAt = now(); d.codeExpiresAt = now() + DEAL_CODE_EXPIRY_MS;
+    d.status = 'negotiating'; d.expiredAt = null; d.buyerJoinedAt = null; saveDb();
+    const l = db.listings.find(x => x.id === d.listingId); if (l) { l.status = 'in-deal'; saveDb(); }
+    db.messages.push({ id: uid(), chatId: d.chatId, senderId: 'system', text: 'Seller ne naya Deal code banaya: ' + d.dealCode + ' — 12 ghante tak valid hai.', type: 'system', createdAt: now() }); saveDb();
+    return { ok: true, deal: dealPublic(d) };
   },
   // ---------- admin payment approval (approved flow, 5 Dec) ----------
   // Buyer paid manually (Easypaisa/JazzCash/bank to Mister Ibrahim) and says
@@ -313,6 +376,8 @@ const routes = {
     const me = auth(null, b); if (!me) return { ok: false, error: 'Login karein.' }; const bc = blockedCheck(me); if (bc) return bc;
     const d = getDeal(b.dealId); if (!d) return { ok: false, error: 'Deal nahi mili.' };
     if (d.buyerId !== me.id) return { ok: false, error: 'Sirf buyer payment report kar sakta hai.' };
+    if (expireDealCode(d)) return { ok: false, error: 'Deal code expire ho gaya hai (12 ghante). Seller se naya code lein.' };
+    if (d.status === 'expired') return { ok: false, error: 'Deal code expire ho gaya hai (12 ghante). Seller se naya code lein.' };
     if (d.status !== 'negotiating') return { ok: false, error: 'Deal is stage par nahi hai.' };
     d.status = 'pending-approval'; d.paymentMethod = String(b.paymentMethod || 'manual');
     d.paymentRef = String(b.paymentRef || '').slice(0, 100); d.paidAt = now(); saveDb();
@@ -519,8 +584,10 @@ const routes = {
     return { ok: true, listings: db.listings.map(l => {
       const seller = db.users.find(u => u.id === l.sellerId);
       const deal = db.deals.find(d => d.listingId === l.id);
+      if (deal) expireDealCode(deal);
       return { ...l, seller: seller ? { fullName: seller.fullName, email: seller.email } : null,
         deal: deal ? { id: deal.id, status: deal.status, price: deal.price, fee: deal.fee, total: deal.total,
+          dealCode: deal.dealCode || null, codeExpiresAt: deal.codeExpiresAt || null, codeExpired: deal.status === 'expired',
           paymentMethod: deal.paymentMethod, paymentRef: deal.paymentRef, paidAt: deal.paidAt, approvedAt: deal.approvedAt } : null };
     }) };
   },

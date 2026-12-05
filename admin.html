@@ -872,6 +872,12 @@
             if (seller) parts.push("Seller: " + seller);
             var idText = dealIdOf(d);
             if (idText) parts.push("ID: " + idText);
+            // Deal Code expiry (locked 12h, 5 Dec 2026): code + validity shown
+            // on every deal card so the admin can see if a code is still live.
+            var code = pickText(d, ["dealCode"]);
+            if (code) parts.push("Deal Code: " + code);
+            if (d.codeExpired) parts.push("Code: Expired");
+            else if (d.codeExpiresAt) parts.push("Code valid till: " + new Date(d.codeExpiresAt).toLocaleString());
             meta.textContent = parts.join("  •  ");
             if (parts.length) card.appendChild(meta);
 
