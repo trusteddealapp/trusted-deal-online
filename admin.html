@@ -615,6 +615,169 @@
         padding: 4px 11px;
         margin-left: 8px;
       }
+
+      /* v1.4.16 — 4-box redesign (approved demos): boxes are tappable
+         buttons; each box opens an inner screen with a back arrow. */
+      button.count-box {
+        font: inherit;
+        width: 100%;
+        cursor: pointer;
+      }
+      button.count-box:hover { border-color: var(--purple); }
+      .inner-head {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        margin: 6px 0 16px;
+      }
+      .inner-head .back-btn {
+        background: transparent;
+        border: 0;
+        color: var(--purple);
+        font-size: 1.6rem;
+        font-weight: 800;
+        line-height: 1;
+        padding: 6px 10px 6px 0;
+        cursor: pointer;
+        border-radius: 8px;
+      }
+      .inner-head h2 { margin: 0; font-size: 1.45rem; font-weight: 800; }
+      /* Deals inner: profit summary — 3x2 grid, no wrapping mess. */
+      .profit-grid {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 10px;
+        background: var(--purple-faint);
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        padding: 14px;
+        margin-bottom: 16px;
+      }
+      .profit-cell { text-align: center; }
+      .profit-cell .p-lbl { font-size: 0.82rem; color: var(--muted); font-weight: 700; }
+      .profit-cell .p-val { font-size: 1.15rem; font-weight: 800; color: var(--purple); margin-top: 2px; word-break: break-word; }
+      .profit-cell .p-val.green { color: var(--green); }
+      /* Buyer-confirmed card — green, like the approved demo. */
+      .deal-card.green-card {
+        background: var(--green-bg);
+        border: 2px solid var(--green);
+      }
+      .ready-badge {
+        display: inline-block;
+        background: var(--green);
+        color: #fff;
+        font-size: 0.82rem;
+        font-weight: 800;
+        border-radius: 999px;
+        padding: 5px 12px;
+        margin-bottom: 8px;
+      }
+      .chat-strip {
+        background: var(--purple-soft);
+        color: var(--purple);
+        border-radius: 10px;
+        padding: 10px 12px;
+        font-weight: 700;
+        font-size: 0.93rem;
+        margin-top: 12px;
+      }
+      .release-acct { background: #eef7ee; border: 1.5px solid #a6e9c5; border-radius: 12px; padding: 11px 13px; margin: 10px 0; font-weight: 700; font-size: .95rem; color: #14532d; }
+      .release-note {
+        text-align: center;
+        color: var(--muted);
+        font-size: 0.88rem;
+        margin: 8px 0 0;
+      }
+      .btn-release-big {
+        width: 100%;
+        background: var(--green);
+        color: #fff;
+        border: 0;
+        border-radius: 10px;
+        font-weight: 800;
+        font-size: 1.05rem;
+        padding: 13px 16px;
+        cursor: pointer;
+        margin-top: 12px;
+      }
+      .btn-release-big:disabled { opacity: 0.55; cursor: wait; }
+      .btn-refund-big {
+        width: 100%;
+        background: var(--red);
+        color: #fff;
+        border: 0;
+        border-radius: 10px;
+        font-weight: 800;
+        font-size: 1.05rem;
+        padding: 13px 16px;
+        cursor: pointer;
+        margin-top: 12px;
+      }
+      .btn-refund-big:disabled { opacity: 0.55; cursor: wait; }
+      /* Cancel checklist — 4 steps, tick or hollow circle. */
+      .checklist { margin: 12px 0 0; }
+      .check-step {
+        display: flex;
+        gap: 10px;
+        align-items: flex-start;
+        padding: 8px 0;
+        font-size: 0.97rem;
+        line-height: 1.45;
+      }
+      .check-step .ck {
+        flex: 0 0 auto;
+        width: 26px; height: 26px;
+        border-radius: 50%;
+        display: flex; align-items: center; justify-content: center;
+        font-weight: 800; font-size: 0.9rem;
+      }
+      .check-step.done .ck { background: var(--green); color: #fff; }
+      .check-step.todo .ck { background: transparent; border: 2px solid var(--purple); color: var(--purple); }
+      .check-step.todo { color: var(--muted); }
+      /* Inbox rows — demo style: avatar + name + Deal ID + pill + last msg. */
+      .inbox-row {
+        width: 100%;
+        text-align: left;
+        display: flex;
+        gap: 12px;
+        align-items: flex-start;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        padding: 12px 14px;
+        margin-bottom: 10px;
+        background: var(--card);
+        color: var(--ink);
+        cursor: pointer;
+        font-size: 0.97rem;
+        line-height: 1.5;
+      }
+      .inbox-row:hover { border-color: var(--purple); }
+      .inbox-row .c-title { font-weight: 800; }
+      .inbox-row .c-sub { color: var(--muted); font-size: 0.9rem; }
+      .inbox-row .c-last { color: var(--ink); font-size: 0.93rem; margin-top: 4px; }
+      .pill {
+        display: inline-block;
+        font-size: 0.82rem;
+        font-weight: 700;
+        border-radius: 999px;
+        padding: 4px 11px;
+        margin-top: 6px;
+      }
+      .pill.green { background: #dcfce7; color: #166534; border: 1.5px solid #86efac; }
+      .pill.amber { background: #fef3c7; color: #92400e; border: 1.5px solid #fcd34d; }
+      .pill.purple { background: #ede9fe; color: #5b21b6; border: 1.5px solid #c4b5fd; }
+      .pill.red { background: #fee2e2; color: #991b1b; border: 1.5px solid #fca5a5; }
+      .pill.grey { background: #f1f5f9; color: #475569; border: 1.5px solid #cbd5e1; }
+      .deal-code-pill {
+        display: inline-block;
+        background: var(--purple-soft);
+        color: var(--purple);
+        font-size: 0.9rem;
+        font-weight: 800;
+        border-radius: 999px;
+        padding: 4px 12px;
+        margin-bottom: 8px;
+      }
     </style>
   </head>
   <body>
@@ -644,88 +807,53 @@
         </div>
 
         <div id="dashboard">
-          <div class="dash-head">
-            <h2>Overview</h2>
-            <button class="btn-refresh" id="refreshBtn" type="button">Refresh</button>
+          <!-- v1.4.16: after the PIN, ONLY the 4 boxes show. No green
+               Connected box, no tabs row, no "Deals — per person" and no
+               "All deals" on the main screen. Tap a box for its inner
+               screen. The green "Connected" bar is gone; problems still
+               show in RED below (v1.4.9 live feed). -->
+          <div id="view-main" class="view show">
+            <div class="counts" id="countsGrid">
+              <button type="button" class="count-box" id="boxUsers"><div class="num" id="countUsers">–</div><div class="lbl">Verified Users</div></button>
+              <button type="button" class="count-box" id="boxApproval"><div class="num" id="countApproval">–</div><div class="lbl">Approval</div></button>
+              <button type="button" class="count-box" id="boxChats"><div class="num" id="countChats">–</div><div class="lbl">Chats</div></button>
+              <button type="button" class="count-box" id="boxDeals"><div class="num" id="countDeals">–</div><div class="lbl">Deals</div></button>
+            </div>
           </div>
 
-          <div class="counts" id="countsGrid">
-            <div class="count-box"><div class="num" id="countUsers">–</div><div class="lbl">Verified Users</div></div>
-            <div class="count-box"><div class="num" id="countListings">–</div><div class="lbl">Listings</div></div>
-            <div class="count-box"><div class="num" id="countChats">–</div><div class="lbl">Chats</div></div>
-            <div class="count-box"><div class="num" id="countDeals">–</div><div class="lbl">Deals</div></div>
-          </div>
-
-          <!-- v1.4.9 live-attach: same server the app uses, live status on top.
-               Green = Connected, sab theek hai. Red = koi bhi masla, chhota bhi. -->
-          <div id="connBar" class="conn-bar checking">⏳ Server se connect ho raha hai…</div>
           <div id="problemsBox" class="problems-box" style="display:none"></div>
 
-          <div class="tabs" role="tablist" aria-label="Admin screens">
-            <button class="tab-btn active" id="tabOverview" type="button">Overview</button>
-            <button class="tab-btn" id="tabChats" type="button">Chats</button>
-            <button class="tab-btn" id="tabInbox" type="button">Inbox</button>
-            <button class="tab-btn" id="tabDeals" type="button">Deals</button>
-            <button class="tab-btn" id="tabListings" type="button">Listings</button>
-            <button class="tab-btn" id="tabUsers" type="button">Users</button>
-            <button class="tab-btn" id="tabSupport" type="button">Help &amp; Support</button>
-          </div>
-
-          <div class="view show" id="view-overview">
-          <div class="section">
-            <h3>Payment approvals — waiting for you</h3>
-            <p class="section-note">Buyer ne payment bhej di hai. Approve karein to deal start hogi (Pending → Admin Approved). Reject karein to deal wapas negotiating par chali jayegi.</p>
-            <div id="approvalsList"></div>
-          </div>
-
-          <div class="section">
-            <h3>Chats with Admin — disputes</h3>
-            <p class="section-note">Dispute wali chat sirf buyer aur aap ke darmiyan hai (seller is mein nahi). Kisi chat par tap karein, jawab likhein, phir Release ya Refund se faisla karein.</p>
-            <div id="disputesList"></div>
-            <div id="disputeChatBox" style="display:none">
-              <div class="chat-head"><span id="disputeChatTitle">Dispute chat</span><span class="deal-status" id="disputeChatStatus"></span></div>
-              <div id="disputeMessages" class="chat-messages"></div>
-              <div class="chat-input-row">
-                <input id="disputeReplyInput" type="text" placeholder="Type a reply to the buyer…" autocomplete="off" />
-                <button class="btn-open btn-send" id="disputeSendBtn" type="button">Send</button>
-              </div>
-              <div class="section-note" style="margin:10px 0 4px">Message seller — use this to tell the seller to take the channel back and recover the account. The seller sees it in the Deal Chat as Admin.</div>
-              <div class="chat-input-row">
-                <input id="disputeSellerInput" type="text" placeholder="Seller ko message — channel wapas lene aur account recover karne ke liye…" autocomplete="off" />
-                <button class="btn-open btn-send" id="disputeSellerSendBtn" type="button">Send to seller</button>
-              </div>
-              <div class="deal-actions">
-                <button class="btn-release" id="disputeReleaseBtn" type="button">Release to seller</button>
-                <button class="btn-refund" id="disputeRefundBtn" type="button">Refund to buyer — Payment Back</button>
-              </div>
-              <div class="deal-result" id="disputeChatResult" aria-live="polite"></div>
+          <div class="view" id="view-users">
+            <div class="inner-head"><button type="button" class="back-btn" data-back="main" aria-label="Back">←</button><h2>Users</h2></div>
+            <div class="section">
+              <p class="section-note">Kisi user par tap karein — profile khulegi, Chat with user aur Block user dono wahan hain. Blocked user deal nahi bana sakta aur message nahi bhej sakta.</p>
+              <div id="usersViewList"></div>
+              <div id="userDetailBox" style="display:none"></div>
             </div>
           </div>
 
-          <div class="section">
-            <h3>Users</h3>
-            <div id="usersList"></div>
+          <div class="view" id="view-approval">
+            <div class="inner-head"><button type="button" class="back-btn" data-back="main" aria-label="Back">←</button><h2>Approval</h2></div>
+            <div class="section">
+              <h3>Payment approvals</h3>
+              <p class="section-note">Buyer ne payment bhej di hai. Approve karein to deal start hogi (Pending → Admin Approved). Reject karein to deal wapas negotiating par chali jayegi.</p>
+              <div id="approvalsList"></div>
+            </div>
+            <div class="section">
+              <h3>✓ Buyer confirmed — ready to release</h3>
+              <p class="section-note">Buyer ne Confirm kar diya — channel mil gaya. Release dabate hi payment seller ko milega.</p>
+              <div id="buyerConfirmedList"></div>
+            </div>
+            <div class="section">
+              <h3>Buyer ne Cancel kiya</h3>
+              <p class="section-note">Seller channel wapas le, phir Admin refund kare. Refund button sirf tab dikhega jab seller deal chat mein confirm kare ke channel wapas le liya. WhatsApp par kuch nahi poochhna.</p>
+              <div id="cancelRequestsList"></div>
+            </div>
           </div>
-
-          <div class="section">
-            <h3>Deals</h3>
-            <div id="dealsList"></div>
-          </div>
-          </div><!-- /view-overview -->
 
           <div class="view" id="view-chats">
+            <div class="inner-head"><button type="button" class="back-btn" data-back="main" aria-label="Back">←</button><h2>Inbox — Chats</h2></div>
             <div class="section">
-              <h3>Chats</h3>
-              <!-- LIVE-ONLY RULE: this list comes only from /api/admindirectchats (real CONFIRMED users from the server — signed up AND email-OTP verified). Never add demo/sample names here — if the server returns no users, the list stays empty. -->
-              <p class="section-note">Har user ke saath direct chat — naam par tap karein, message likhein, user ko Admin ki taraf se dikhega.</p>
-              <div id="directChatsList"></div>
-            </div>
-          </div>
-
-          <div class="view" id="view-inbox">
-            <div class="section">
-              <h3>Inbox — approvals &amp; payment threads</h3>
-              <p class="section-note">Har payment approval ek thread hai — buyer/seller, sender, method, screenshot (Transaction ID, number, naam aur time screenshot mein nazar aana chahiye), amount + fee + total, aur 1-hour countdown. Thread kholein, poori history dekhein (payment report → admin check → approve/reject), aur wahin se buyer/seller ko message bhejein.</p>
               <div id="inboxList"></div>
               <div id="inboxThreadBox" style="display:none">
                 <div class="chat-head"><span id="inboxThreadTitle">Thread</span><span class="deal-status" id="inboxThreadStatus"></span></div>
@@ -740,39 +868,6 @@
                 <div class="deal-actions"><button class="btn-open" id="inboxBackBtn" type="button">← Back to Inbox</button></div>
               </div>
             </div>
-          </div>
-
-          <div class="view" id="view-deals">
-            <div class="section">
-              <h3>Deals — per person</h3>
-              <p class="section-note">Har bande ke deals alag — kitne deals, total kitna, Done / Admin Approved / Refunded.</p>
-              <div id="dealsByUserList"></div>
-            </div>
-            <div class="section">
-              <h3>All deals</h3>
-              <div id="dealsViewList"></div>
-            </div>
-          </div>
-
-          <div class="view" id="view-listings">
-            <div class="section">
-              <h3>Listings — payment approval</h3>
-              <p class="section-note">Buyer ne payment bhej di hai to yahan se confirm karein ke payment aap ke Bank / Binance / Payoneer mein mili, phir Approve dabayen — deal start ho jayegi.</p>
-              <div id="listingsList"></div>
-            </div>
-          </div>
-
-          <div class="view" id="view-users">
-            <div class="section">
-              <h3>Users</h3>
-              <p class="section-note">Kisi user par tap karein — profile khulegi, Chat with user aur Block user dono wahan hain. Blocked user deal nahi bana sakta aur message nahi bhej sakta.</p>
-              <div id="usersViewList"></div>
-              <div id="userDetailBox" style="display:none"></div>
-            </div>
-          </div>
-
-          <!-- v1.4.15: Help & Support inbox — users ki help requests -->
-          <div class="view" id="view-support">
             <div class="section">
               <h3>Help &amp; Support</h3>
               <p class="section-note">Users ki help requests — naam, topic, time aur status. Kisi request par tap karein, poori chat dekhein aur wahin se jawab bhejein. Open count sirf Open requests ka hai (Replied open nahi hai).</p>
@@ -791,6 +886,55 @@
                 </div>
                 <div class="deal-result" id="supportThreadResult" aria-live="polite"></div>
               </div>
+            </div>
+            <div class="section">
+              <h3>Disputes — chats with Admin</h3>
+              <p class="section-note">Dispute wali chat sirf buyer aur aap ke darmiyan hai (seller is mein nahi). Kisi chat par tap karein, jawab likhein, phir Release ya Refund se faisla karein.</p>
+              <div id="disputesList"></div>
+              <div id="disputeChatBox" style="display:none">
+                <div class="chat-head"><span id="disputeChatTitle">Dispute chat</span><span class="deal-status" id="disputeChatStatus"></span></div>
+                <div id="disputeMessages" class="chat-messages"></div>
+                <div class="chat-input-row">
+                  <input id="disputeReplyInput" type="text" placeholder="Type a reply to the buyer…" autocomplete="off" />
+                  <button class="btn-open btn-send" id="disputeSendBtn" type="button">Send</button>
+                </div>
+                <div class="section-note" style="margin:10px 0 4px">Message seller — use this to tell the seller to take the channel back and recover the account. The seller sees it in the Deal Chat as Admin.</div>
+                <div class="chat-input-row">
+                  <input id="disputeSellerInput" type="text" placeholder="Seller ko message — channel wapas lene aur account recover karne ke liye…" autocomplete="off" />
+                  <button class="btn-open btn-send" id="disputeSellerSendBtn" type="button">Send to seller</button>
+                </div>
+                <div class="deal-actions">
+                  <button class="btn-release" id="disputeReleaseBtn" type="button">Release to seller</button>
+                  <button class="btn-refund" id="disputeRefundBtn" type="button">Refund to buyer — Payment Back</button>
+                </div>
+                <div class="deal-result" id="disputeChatResult" aria-live="polite"></div>
+                <div class="deal-actions"><button class="btn-open" id="disputeBackBtn" type="button">← Back to Disputes</button></div>
+              </div>
+            </div>
+            <div class="section">
+              <h3>Direct chats — users</h3>
+              <p class="section-note">Kisi bhi user se seedha chat karein — ye chat us user ki app mein dikhegi. Kisi user par tap karein, chat khulegi. Call button kahin nahi hai.</p>
+              <div id="directChatsList"></div>
+              <div id="directChatBox" class="chat-box" style="display:none">
+                <div class="chat-head"><span id="directChatTitle">Chat</span><span class="chat-menu">⋮</span><button type="button" class="chat-menu-btn" id="directChatMenuBtn" aria-label="Chat options">⋮</button></div>
+                <div id="directMessages" class="chat-messages"></div>
+                <div class="chat-input-row">
+                  <input id="directReplyInput" type="text" placeholder="Type a reply to the user…" autocomplete="off" />
+                  <button class="btn-open btn-send" id="directSendBtn" type="button">Send</button>
+                </div>
+                <div class="deal-result" id="directChatResult" aria-live="polite"></div>
+                <div class="deal-actions"><button class="btn-open" id="directChatBackBtn" type="button">← Back to Direct chats</button></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="view" id="view-deals">
+            <div class="inner-head"><button type="button" class="back-btn" data-back="main" aria-label="Back">←</button><h2>Deals</h2></div>
+            <div class="section">
+              <h3>Deals — history</h3>
+              <p class="section-note">Sirf history — kis ne deal ki, kya tha, kitne ki, kab, kya hua. Is screen se koi Confirm / Release / Refund nahi hota — woh sab Approval screen se hota hai.</p>
+              <div id="dealsSummary"></div>
+              <div id="dealsViewList"></div>
             </div>
           </div>
         </div>
@@ -844,14 +988,11 @@
         var pinForm = document.getElementById("pinForm");
         var pinInput = document.getElementById("pinInput");
         var openBtn = document.getElementById("openBtn");
-        var refreshBtn = document.getElementById("refreshBtn");
         var errorMsg = document.getElementById("errorMsg");
         var noticeMsg = document.getElementById("noticeMsg");
         var okMsg = document.getElementById("okMsg");
         var infoMsg = document.getElementById("infoMsg");
         var dashboard = document.getElementById("dashboard");
-        var usersList = document.getElementById("usersList");
-        var dealsList = document.getElementById("dealsList");
         var approvalsList = document.getElementById("approvalsList");
         var disputesList = document.getElementById("disputesList");
         var disputeChatBox = document.getElementById("disputeChatBox");
@@ -870,12 +1011,10 @@
         var cacheInboxThreads = [];
         var openInboxDealId = null;
         var _pollTimer = null;
-        var connBar = null;
         var problemsBox = null;
         var cacheUsers = [];
         var cacheDeals = [];
         var cacheDealsByUser = [];
-        var cacheListings = [];
         var cacheDirectChats = [];
         var directChatsList = document.getElementById("directChatsList");
         var directChatBox = document.getElementById("directChatBox");
@@ -884,9 +1023,7 @@
         var directReplyInput = document.getElementById("directReplyInput");
         var directSendBtn = document.getElementById("directSendBtn");
         var directChatResult = document.getElementById("directChatResult");
-        var dealsByUserList = document.getElementById("dealsByUserList");
         var dealsViewList = document.getElementById("dealsViewList");
-        var listingsList = document.getElementById("listingsList");
         var usersViewList = document.getElementById("usersViewList");
         var userDetailBox = document.getElementById("userDetailBox");
 
@@ -896,18 +1033,25 @@
           renderDirectChats(cacheDirectChats);
         }
 
+        /* v1.4.16: 4 boxes on the main screen, each opens its inner
+           screen (back arrow returns to main). No tabs row any more. */
         function showView(name) {
           closeDirectChat();
-          ["overview", "chats", "inbox", "deals", "listings", "users", "support"].forEach(function (v) {
+          ["main", "users", "approval", "chats", "deals"].forEach(function (v) {
             var el = document.getElementById("view-" + v);
             if (el) el.classList.toggle("show", v === name);
-            var tab = document.getElementById("tab" + v.charAt(0).toUpperCase() + v.slice(1));
-            if (tab) tab.classList.toggle("active", v === name);
           });
+          if (name === "chats") loadInboxThreads();
+          if (name === "approval") refreshApprovalLists();
+          if (name === "deals") renderDeals(cacheDeals, dealsViewList);
+          if (name === "users") renderUsersView(cacheUsers);
         }
-        ["overview", "chats", "inbox", "deals", "listings", "users", "support"].forEach(function (v) {
-          var tab = document.getElementById("tab" + v.charAt(0).toUpperCase() + v.slice(1));
-          if (tab) tab.addEventListener("click", function () { showView(v); if (v === "support") loadSupport(); });
+        document.getElementById("boxUsers").addEventListener("click", function () { showView("users"); });
+        document.getElementById("boxApproval").addEventListener("click", function () { showView("approval"); });
+        document.getElementById("boxChats").addEventListener("click", function () { showView("chats"); });
+        document.getElementById("boxDeals").addEventListener("click", function () { showView("deals"); });
+        document.querySelectorAll("[data-back]").forEach(function (b) {
+          b.addEventListener("click", function () { showView(b.getAttribute("data-back")); });
         });
 
         function avatarInitial(name) { return (name || "?").trim().charAt(0).toUpperCase() || "?"; }
@@ -933,7 +1077,7 @@
           var src = data.counts && typeof data.counts === "object" ? data.counts : data;
           var map = [
             ["countUsers", "users"],
-            ["countListings", "listings"],
+            ["countApproval", "approvals"],
             ["countChats", "chats"],
             ["countDeals", "deals"]
           ];
@@ -947,134 +1091,148 @@
           });
         }
 
+        /* v1.4.16 [object Object] fix: the server used to send buyer /
+           seller as objects {fullName, email}; String(obj) printed
+           "[object Object]". pickText now unwraps an object to its
+           fullName / name / email. The server ALSO returns buyerName /
+           sellerName strings now — both sides fixed. */
         function pickText(obj, keys) {
           for (var i = 0; i < keys.length; i++) {
             var v = obj[keys[i]];
-            if (v !== undefined && v !== null && String(v).trim() !== "") return String(v);
+            if (v !== undefined && v !== null) {
+              if (typeof v === "object") v = v.fullName || v.name || v.email || "";
+              if (String(v).trim() !== "") return String(v);
+            }
           }
           return "";
-        }
-
-        function renderUsers(users) {
-          usersList.innerHTML = "";
-          if (!Array.isArray(users) || users.length === 0) {
-            var empty = document.createElement("div");
-            empty.className = "empty";
-            empty.textContent = "No users were returned by the server.";
-            usersList.appendChild(empty);
-            return;
-          }
-          users.forEach(function (u) {
-            if (!u || typeof u !== "object") return;
-            var row = document.createElement("div");
-            row.className = "user-row";
-            var name = document.createElement("span");
-            name.className = "u-name";
-            name.textContent = pickText(u, ["name", "fullName", "displayName", "username"]) || "—";
-            var email = document.createElement("span");
-            email.className = "u-email";
-            email.textContent = pickText(u, ["email", "emailAddress"]) || "—";
-            row.appendChild(name);
-            row.appendChild(email);
-            usersList.appendChild(row);
-          });
         }
 
         function dealIdOf(d) {
           return pickText(d, ["id", "_id", "dealId"]);
         }
 
+        /* v1.4.16 — Deals inner screen: READ-ONLY history. No Confirm /
+           Release / Refund buttons on any card (those live on the
+           Approval screen). Top summary: total deals, total amount,
+           Profit (5% fee, only on deals where payment was received and
+           kept — cancelled / refunded / expired = zero), Completed,
+           In progress, Cancelled. */
+        function dealOutcomeLine(d) {
+          var st = d.status || "";
+          if (st === "done") return "Done — payment released to seller" + (d.doneAt ? " (" + new Date(d.doneAt).toLocaleString() + ")" : "");
+          if (st === "refunded") return "Cancelled — refunded to buyer";
+          if (st === "cancelled") return "Cancelled — no payment";
+          if (st === "expired") return "Expired — code time khatam";
+          if (st === "buyer-confirmed") return "Buyer confirmed — Admin will release the payment";
+          if (st === "cancel-requested") return "Cancel requested — seller is taking the channel back, then Admin will refund";
+          if (st === "channel-returned") return "Seller ne channel wapas le liya — Admin refund karega";
+          if (st === "admin-approved") return "Payment approved — deal in progress";
+          if (st === "pending-approval") return "Payment sent — waiting for Admin approval";
+          if (st === "negotiating") return "Waiting for buyer payment";
+          return st;
+        }
+        function dealStatusLabel(st) {
+          var map = { done: "Done", refunded: "Refunded", cancelled: "Cancelled", expired: "Expired",
+            "buyer-confirmed": "Buyer confirmed", "cancel-requested": "Cancel requested",
+            "channel-returned": "Channel returned", "admin-approved": "Approved",
+            "pending-approval": "Pending approval", negotiating: "Negotiating" };
+          return map[st] || st || "—";
+        }
+        /* v1.4.16: currency-aware money + seller receiving account.
+           curOf normalises legacy deals (no currency / 'PKR') to 'Rs.'.
+           sellerPayLine builds the Release-card line from the seller's
+           saved details — adminDeal carries payDetails; dealPublic does
+           NOT, so the app never sees account numbers. */
+        function curOf(d) { var c = d && d.currency; return c === "USD" ? "USD" : "Rs."; }
+        function fmtAmt(n, cur) { return cur + " " + (Number(n) || 0).toLocaleString("en-PK"); }
+        function sellerPayLine(d) {
+          var pd = d && d.payDetails;
+          var pm = d && d.payMethod;
+          if (!pd) return null;
+          if (pm === "Bank Transfer") return "Seller ko bhejein (" + pm + " — " + (pd.bankName || "Bank") + "): IBAN " + (pd.iban || "—") + " • Account " + (pd.accountNumber || "—") + " • " + (pd.holderName || "");
+          if (pm === "Binance USDT") return "Seller ko bhejein (Binance USDT — TRC20): " + (pd.usdtAddress || "—") + " • " + (pd.holderName || "");
+          if (pm === "Easypaisa" || pm === "JazzCash") return "Seller ko bhejein (" + pm + "): " + (pd.accountNumber || "—") + " • " + (pd.holderName || "");
+          return null;
+        }
         function renderDeals(deals, targetEl) {
-          var host = targetEl || dealsList;
+          var host = targetEl || dealsViewList;
           host.innerHTML = "";
-          if (!Array.isArray(deals) || deals.length === 0) {
+          var list = Array.isArray(deals) ? deals : [];
+          /* Profit summary — only on the Deals inner screen host. */
+          if (host === dealsViewList) {
+            var sum = document.getElementById("dealsSummary");
+            if (sum) {
+              var total = 0, profit = 0, done = 0, prog = 0, canc = 0;
+              var totalUsd = 0, profitUsd = 0;
+              list.forEach(function (d) {
+                var amt = Number(d.price || d.amount || 0) || 0;
+                var fee = Number(d.fee || 0) || 0;
+                var cur = curOf(d);
+                if (cur === "USD") totalUsd += amt; else total += amt;
+                /* Profit = 5% fee earned ONLY where payment was received
+                   and kept: approved / buyer-confirmed / done. Cancelled
+                   before payment, expired, refunded (full refund incl.
+                   fee) and cancel-requested / channel-returned (refund
+                   pending) = zero. Demo: Rs. 2,000 total, Rs. 50 profit
+                   (one approved deal, one cancelled deal). */
+                if (d.status === "admin-approved" || d.status === "buyer-confirmed" || d.status === "done") { if (cur === "USD") profitUsd += fee; else profit += fee; }
+                if (d.status === "done") done++;
+                else if (d.status === "cancelled" || d.status === "refunded" || d.status === "expired") canc++;
+                else prog++;
+              });
+              sum.innerHTML =
+                '<div class="profit-grid">' +
+                '<div class="pg-cell"><div class="pg-num">' + list.length + '</div><div class="pg-lbl">Total deals</div></div>' +
+                '<div class="pg-cell"><div class="pg-num">Rs. ' + total.toLocaleString("en-PK") + (totalUsd ? '<br />USD ' + totalUsd.toLocaleString("en-PK") : '') + '</div><div class="pg-lbl">Total amount</div></div>' +
+                '<div class="pg-cell profit"><div class="pg-num">Rs. ' + profit.toLocaleString("en-PK") + (profitUsd ? '<br />USD ' + profitUsd.toLocaleString("en-PK") : '') + '</div><div class="pg-lbl">Profit (5% fee)</div></div>' +
+                '<div class="pg-cell"><div class="pg-num">' + done + '</div><div class="pg-lbl">Completed</div></div>' +
+                '<div class="pg-cell"><div class="pg-num">' + prog + '</div><div class="pg-lbl">In progress</div></div>' +
+                '<div class="pg-cell"><div class="pg-num">' + canc + '</div><div class="pg-lbl">Cancelled</div></div>' +
+                '</div>';
+            }
+          }
+          if (list.length === 0) {
             var empty = document.createElement("div");
             empty.className = "empty";
             empty.textContent = "No deals were returned by the server.";
             host.appendChild(empty);
             return;
           }
-          deals.forEach(function (d) {
+          list.forEach(function (d) {
             if (!d || typeof d !== "object") return;
             var card = document.createElement("div");
             card.className = "deal-card";
-
             var title = document.createElement("p");
             title.className = "deal-title";
-            title.textContent =
-              pickText(d, ["title", "listingTitle", "item", "itemName", "name"]) ||
-              ("Deal " + (dealIdOf(d) || ""));
+            title.textContent = "Deal Code " + (pickText(d, ["dealCode"]) || dealIdOf(d) || "");
             card.appendChild(title);
-
             var meta = document.createElement("p");
             meta.className = "deal-meta";
             var parts = [];
             var amount = pickText(d, ["amount", "price"]);
-            if (amount) parts.push("Amount: Rs. " + amount);
-            // Service fee is 5%, paid by the buyer on top (seller gets the full amount).
+            if (amount) parts.push("Amount: " + fmtAmt(amount, curOf(d)));
             var fee = pickText(d, ["fee"]);
             var total = pickText(d, ["total"]);
-            if (fee) parts.push("Fee (5%): Rs. " + fee);
-            if (total) parts.push("Buyer pays total: Rs. " + total);
+            if (fee) parts.push("Fee (5%): " + fmtAmt(fee, curOf(d)));
+            if (total) parts.push("Buyer pays total: " + fmtAmt(total, curOf(d)));
             var buyer = pickText(d, ["buyerName", "buyer", "buyerEmail"]);
             if (buyer) parts.push("Buyer: " + buyer);
             var seller = pickText(d, ["sellerName", "seller", "sellerEmail"]);
             if (seller) parts.push("Seller: " + seller);
+            if (d.paymentMethod) parts.push("Paid via: " + d.paymentMethod);
             var idText = dealIdOf(d);
             if (idText) parts.push("ID: " + idText);
-            // Deal Code expiry (locked 1h, 5 Dec 2026; v1.4.14): code + validity shown
-            // on every deal card so the admin can see if a code is still live.
-            var code = pickText(d, ["dealCode"]);
-            if (code) parts.push("Deal Code: " + code);
-            if (d.codeExpired) parts.push("Code: Expired");
-            else if (d.codeExpiresAt && !d.buyerId) parts.push("Code valid till: " + new Date(d.codeExpiresAt).toLocaleString());
+            if (d.createdAt) parts.push(new Date(d.createdAt).toLocaleString());
             meta.textContent = parts.join("  •  ");
             if (parts.length) card.appendChild(meta);
-
-            var status = pickText(d, ["status", "state"]);
-            if (status) {
-              var badge = document.createElement("span");
-              badge.className = "deal-status";
-              badge.textContent = status;
-              card.appendChild(badge);
-            }
-
-            var result = document.createElement("div");
-            result.className = "deal-result";
-            result.setAttribute("aria-live", "polite");
-
-            var actions = document.createElement("div");
-            actions.className = "deal-actions";
-
-            var btnConfirm = document.createElement("button");
-            btnConfirm.type = "button";
-            btnConfirm.className = "btn-confirm";
-            btnConfirm.textContent = "Confirm payment";
-            btnConfirm.addEventListener("click", function () {
-              runDealAction(d, "confirm", result, [btnConfirm, btnRelease, btnRefund]);
-            });
-
-            var btnRelease = document.createElement("button");
-            btnRelease.type = "button";
-            btnRelease.className = "btn-release";
-            btnRelease.textContent = "Release to seller";
-            btnRelease.addEventListener("click", function () {
-              runDealAction(d, "release", result, [btnConfirm, btnRelease, btnRefund]);
-            });
-
-            var btnRefund = document.createElement("button");
-            btnRefund.type = "button";
-            btnRefund.className = "btn-refund";
-            btnRefund.textContent = "Refund to buyer";
-            btnRefund.addEventListener("click", function () {
-              runDealAction(d, "refund", result, [btnConfirm, btnRelease, btnRefund]);
-            });
-
-            actions.appendChild(btnConfirm);
-            actions.appendChild(btnRelease);
-            actions.appendChild(btnRefund);
-            card.appendChild(actions);
-            card.appendChild(result);
+            var badge = document.createElement("span");
+            badge.className = "deal-status";
+            badge.textContent = dealStatusLabel(d.status);
+            card.appendChild(badge);
+            var out = document.createElement("p");
+            out.className = "deal-outcome";
+            out.textContent = dealOutcomeLine(d);
+            card.appendChild(out);
             host.appendChild(card);
           });
         }
@@ -1109,14 +1267,14 @@
             card.className = "deal-card";
             var title = document.createElement("p");
             title.className = "deal-title";
-            title.textContent = "Deal " + (dealIdOf(d) || "");
+            title.textContent = "Deal Code " + (pickText(d, ["dealCode"]) || dealIdOf(d) || "");
             card.appendChild(title);
             var meta = document.createElement("p");
             meta.className = "deal-meta";
             var parts = [];
-            if (d.price !== undefined && d.price !== null) parts.push("Amount: Rs. " + d.price);
-            if (d.fee !== undefined && d.fee !== null) parts.push("Fee (5%): Rs. " + d.fee);
-            if (d.total !== undefined && d.total !== null) parts.push("Buyer pays total: Rs. " + d.total);
+            if (d.price !== undefined && d.price !== null) parts.push("Amount: " + fmtAmt(d.price, curOf(d)));
+            if (d.fee !== undefined && d.fee !== null) parts.push("Fee (5%): " + fmtAmt(d.fee, curOf(d)));
+            if (d.total !== undefined && d.total !== null) parts.push("Buyer pays total: " + fmtAmt(d.total, curOf(d)));
             var buyer = d.buyer && (d.buyer.fullName || d.buyer.email);
             if (buyer) parts.push("Buyer: " + buyer);
             var seller = d.seller && (d.seller.fullName || d.seller.email);
@@ -1185,8 +1343,8 @@
             btnReject.addEventListener("click", function () {
               openRejectReason(d, "reject", result, [btnApprove, btnReject]);
             });
-            actions.appendChild(btnApprove);
             actions.appendChild(btnReject);
+            actions.appendChild(btnApprove);
             var btnReturn = document.createElement("button");
             btnReturn.type = "button";
             btnReturn.className = "btn-return";
@@ -1199,6 +1357,246 @@
             card.appendChild(result);
             approvalsList.appendChild(card);
           });
+        }
+
+        /* v1.4.16 — Approval screen section (b): buyer confirmed receipt.
+           Green card, READY TO RELEASE badge, "Buyer <name> ne Confirm
+           kar diya — channel mil gaya", Amount / Fee / Seller, green
+           "Release to seller" button → /api/adminrelease. No auto-release
+           anywhere — the admin taps Release here. */
+        var cacheApprovals = [];
+        function refreshApprovalLists() {
+          renderApprovals(cacheApprovals);
+          renderBuyerConfirmed(cacheDeals);
+          renderCancelRequests(cacheDeals);
+          updateApprovalCount();
+        }
+        /* v1.4.16: the Approval box counts everything waiting for the
+           admin in the Approval screen: payment approvals + buyer
+           confirmed (ready to release) + cancel requested + channel
+           returned (ready to refund). */
+        function updateApprovalCount() {
+          var el = document.getElementById("countApproval");
+          if (!el) return;
+          var n = 0;
+          (cacheApprovals || []).forEach(function () { n++; });
+          (cacheDeals || []).forEach(function (d) {
+            if (d && (d.status === "buyer-confirmed" || d.status === "cancel-requested" || d.status === "channel-returned")) n++;
+          });
+          el.textContent = String(n);
+        }
+        function renderBuyerConfirmed(deals) {
+          var host = document.getElementById("buyerConfirmedList");
+          if (!host) return;
+          host.innerHTML = "";
+          var list = (Array.isArray(deals) ? deals : []).filter(function (d) { return d && d.status === "buyer-confirmed"; });
+          if (list.length === 0) {
+            var empty = document.createElement("div");
+            empty.className = "empty";
+            empty.textContent = "Abhi koi deal release ke liye tayyar nahi hai.";
+            host.appendChild(empty);
+            return;
+          }
+          list.forEach(function (d) {
+            var card = document.createElement("div");
+            card.className = "deal-card green-card";
+            var badge = document.createElement("span");
+            badge.className = "ready-badge";
+            badge.textContent = "✓ READY TO RELEASE";
+            card.appendChild(badge);
+            var title = document.createElement("p");
+            title.className = "deal-title";
+            title.textContent = "Deal Code " + (pickText(d, ["dealCode"]) || dealIdOf(d) || "");
+            card.appendChild(title);
+            var buyer = pickText(d, ["buyerName", "buyer", "buyerEmail"]);
+            var note = document.createElement("p");
+            note.className = "release-note";
+            note.textContent = "Buyer " + (buyer || "—") + " ne Confirm kar diya — channel mil gaya";
+            card.appendChild(note);
+            var meta = document.createElement("p");
+            meta.className = "deal-meta";
+            var parts = [];
+            if (d.price !== undefined && d.price !== null) parts.push("Amount: " + fmtAmt(d.price, curOf(d)));
+            if (d.fee !== undefined && d.fee !== null) parts.push("Fee (5%): " + fmtAmt(d.fee, curOf(d)));
+            var seller = pickText(d, ["sellerName", "seller", "sellerEmail"]);
+            if (seller) parts.push("Seller: " + seller);
+            if (d.payMethod) parts.push("Seller method: " + d.payMethod);
+            if (d.paymentMethod) parts.push("Paid via: " + d.paymentMethod);
+            if (d.buyerConfirmedAt) parts.push("Confirmed: " + new Date(d.buyerConfirmedAt).toLocaleString());
+            meta.textContent = parts.join("  •  ");
+            if (parts.length) card.appendChild(meta);
+            var strip = document.createElement("div");
+            strip.className = "chat-strip";
+            strip.textContent = "Buyer ne Confirm kar diya — " + (pickText(d, ["dealCode"]) || dealIdOf(d) || "");
+            card.appendChild(strip);
+            /* v1.4.16 RELEASE CARD (user order 5 Dec 2026 ~20:17 PKT): the
+               seller's account for the payment method, right next to the
+               Release button — Binance USDT (TRC20) address, Easypaisa /
+               JazzCash number, or Bank IBAN + account. Rs. side is
+               flexible (Bank in -> Easypaisa out is fine); Binance USDT
+               is strict (Binance USDT in -> Binance USDT address only). */
+            var acct = sellerPayLine(d);
+            var ab = document.createElement("div");
+            ab.className = "release-acct";
+            ab.textContent = acct ? "💰 " + acct : "⚠ Seller ki payment details nahi mili — Release se pehle seller se details lein.";
+            card.appendChild(ab);
+            var result = document.createElement("div");
+            result.className = "deal-result";
+            result.setAttribute("aria-live", "polite");
+            var btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "btn-release-big";
+            btn.textContent = "Release to seller";
+            btn.addEventListener("click", function () {
+              btn.disabled = true;
+              postJson("/api/adminrelease", { ownerPin: ownerPin, dealId: dealIdOf(d) }).then(function (r) {
+                btn.disabled = false;
+                if (r.ok && r.data && r.data.ok) {
+                  result.className = "deal-result show ok";
+                  result.textContent = "Payment released to seller — deal Done.";
+                  refreshLists();
+                } else {
+                  result.className = "deal-result show err";
+                  result.textContent = (r.data && (r.data.error || r.data.message)) || "Release nahi hua — dobara try karein.";
+                }
+              }).catch(function () {
+                btn.disabled = false;
+                result.className = "deal-result show err";
+                result.textContent = "Server nahi mil raha — dobara try karein.";
+              });
+            });
+            card.appendChild(btn);
+            var foot = document.createElement("p");
+            foot.className = "section-note";
+            foot.textContent = "Release dabate hi payment seller ko milega aur deal Done ho jayegi.";
+            card.appendChild(foot);
+            card.appendChild(result);
+            host.appendChild(card);
+          });
+        }
+        /* v1.4.16 — Approval screen section (c): buyer ne Cancel kiya.
+           4-step checklist (Buyer ne Cancel kiya → Seller channel wapas
+           le (deal chat mein) → Admin refund kare → Deal cancelled).
+           Red "Refund to buyer" button ONLY when status is
+           'channel-returned' (seller ne chat mein confirm kiya). Us se
+           pehle sirf note dikhta hai. NO WhatsApp anywhere. */
+        function renderCancelRequests(deals) {
+          var host = document.getElementById("cancelRequestsList");
+          if (!host) return;
+          host.innerHTML = "";
+          var list = (Array.isArray(deals) ? deals : []).filter(function (d) { return d && (d.status === "cancel-requested" || d.status === "channel-returned"); });
+          if (list.length === 0) {
+            var empty = document.createElement("div");
+            empty.className = "empty";
+            empty.textContent = "Koi cancel request nahi hai.";
+            host.appendChild(empty);
+            return;
+          }
+          list.forEach(function (d) {
+            var card = document.createElement("div");
+            card.className = "deal-card";
+            var title = document.createElement("p");
+            title.className = "deal-title";
+            title.textContent = "Deal Code " + (pickText(d, ["dealCode"]) || dealIdOf(d) || "");
+            card.appendChild(title);
+            var note = document.createElement("p");
+            note.className = "release-note";
+            note.textContent = "Buyer ne Cancel kiya — channel wapas lene ka intezar hai";
+            card.appendChild(note);
+            var meta = document.createElement("p");
+            meta.className = "deal-meta";
+            var parts = [];
+            if (d.price !== undefined && d.price !== null) parts.push("Amount: " + fmtAmt(d.price, curOf(d)));
+            if (d.total !== undefined && d.total !== null) parts.push("Total (refund): " + fmtAmt(d.total, curOf(d)));
+            var buyer = pickText(d, ["buyerName", "buyer", "buyerEmail"]);
+            if (buyer) parts.push("Buyer: " + buyer);
+            var seller = pickText(d, ["sellerName", "seller", "sellerEmail"]);
+            if (seller) parts.push("Seller: " + seller);
+            meta.textContent = parts.join("  •  ");
+            if (parts.length) card.appendChild(meta);
+            var steps = document.createElement("div");
+            steps.className = "checklist";
+            var returned = d.status === "channel-returned";
+            var stepTexts = [
+              ["Buyer ne Cancel kiya", true],
+              ["Seller channel wapas le (deal chat mein)", returned],
+              ["Admin refund kare", false],
+              ["Deal cancelled — refunded to buyer", false]
+            ];
+            stepTexts.forEach(function (s) {
+              var row = document.createElement("div");
+              row.className = "check-step " + (s[1] ? "done" : "todo");
+              row.textContent = (s[1] ? "✓ " : "○ ") + s[0];
+              steps.appendChild(row);
+            });
+            card.appendChild(steps);
+            var result = document.createElement("div");
+            result.className = "deal-result";
+            result.setAttribute("aria-live", "polite");
+            if (returned) {
+              var btn = document.createElement("button");
+              btn.type = "button";
+              btn.className = "btn-refund-big";
+              btn.textContent = "Refund to buyer";
+              btn.addEventListener("click", function () {
+                btn.disabled = true;
+                postJson("/api/adminrefund", { ownerPin: ownerPin, dealId: dealIdOf(d) }).then(function (r) {
+                  btn.disabled = false;
+                  if (r.ok && r.data && r.data.ok) {
+                    result.className = "deal-result show ok";
+                    result.textContent = "Refund ho gaya — deal Cancelled (refunded to buyer).";
+                    refreshLists();
+                  } else {
+                    result.className = "deal-result show err";
+                    result.textContent = (r.data && (r.data.error || r.data.message)) || "Refund nahi hua — dobara try karein.";
+                  }
+                }).catch(function () {
+                  btn.disabled = false;
+                  result.className = "deal-result show err";
+                  result.textContent = "Server nahi mil raha — dobara try karein.";
+                });
+              });
+              card.appendChild(btn);
+            } else {
+              var wait = document.createElement("p");
+              wait.className = "section-note";
+              wait.textContent = "Refund button sirf tab dikhega jab seller chat mein confirm kare ke channel wapas le liya.";
+              card.appendChild(wait);
+            }
+            card.appendChild(result);
+            host.appendChild(card);
+          });
+        }
+        function currentView() {
+          var found = "main";
+          ["main", "users", "approval", "chats", "deals"].forEach(function (v) {
+            var el = document.getElementById("view-" + v);
+            if (el && el.classList.contains("show")) found = v;
+          });
+          return found;
+        }
+        /* v1.4.16 — 10s poll re-fetch: adminlist + adminapprovals, then
+           re-render only the inner screen that is open. */
+        function refreshLists() {
+          if (!ownerPin) return Promise.resolve();
+          return Promise.all([
+            postJson("/api/adminlist", { ownerPin: ownerPin }),
+            postJson("/api/adminapprovals", { ownerPin: ownerPin })
+          ]).then(function (results) {
+            var list = results[0], appr = results[1];
+            if (list && list.ok && list.data) {
+              var inner = list.data.data && typeof list.data.data === "object" ? list.data.data : list.data;
+              if (Array.isArray(inner.deals)) cacheDeals = inner.deals;
+              if (Array.isArray(inner.users)) cacheUsers = inner.users;
+              if (Array.isArray(list.data.dealsByUser)) cacheDealsByUser = list.data.dealsByUser;
+            }
+            if (appr && appr.ok && appr.data && Array.isArray(appr.data.approvals)) cacheApprovals = appr.data.approvals;
+            var cur = currentView();
+            if (cur === "approval") refreshApprovalLists();
+            else if (cur === "deals") renderDeals(cacheDeals, dealsViewList);
+            else if (cur === "users") renderUsersView(cacheUsers);
+            updateApprovalCount();
+          }).catch(function () {});
         }
 
         /* v1.4.14 — Reject reason chooser (approved demo): Reject never
@@ -1561,99 +1959,6 @@
           });
         });
 
-        function renderDealsByUser(list) {
-          dealsByUserList.innerHTML = "";
-          if (!Array.isArray(list) || list.length === 0) {
-            var empty = document.createElement("div");
-            empty.className = "empty";
-            empty.textContent = "No users yet.";
-            dealsByUserList.appendChild(empty);
-            return;
-          }
-          list.forEach(function (x) {
-            var card = document.createElement("div");
-            card.className = "summary-card";
-            var name = document.createElement("div");
-            name.className = "s-name";
-            name.textContent = (x.fullName || "—") + (x.blocked ? "  (Blocked)" : "");
-            var meta = document.createElement("div");
-            meta.className = "s-meta";
-            meta.textContent = "Deals: " + x.totalDeals + "  •  As buyer: " + x.asBuyer + "  •  As seller: " + x.asSeller +
-              "  •  Total amount: Rs. " + x.totalAmount + "  •  Done: " + x.done + "  •  Refunded: " + x.refunded +
-              "  •  Disputed: " + x.disputed + "  •  In progress: " + x.inProgress;
-            card.appendChild(name); card.appendChild(meta);
-            dealsByUserList.appendChild(card);
-          });
-        }
-
-        function renderListingsView(listings) {
-          listingsList.innerHTML = "";
-          if (!Array.isArray(listings) || listings.length === 0) {
-            var empty = document.createElement("div");
-            empty.className = "empty";
-            empty.textContent = "No listings yet.";
-            listingsList.appendChild(empty);
-            return;
-          }
-          listings.forEach(function (l) {
-            var card = document.createElement("div");
-            card.className = "deal-card";
-            var title = document.createElement("p");
-            title.className = "deal-title";
-            title.textContent = (l.channelName || "Listing") + " — Rs. " + (l.price || 0);
-            card.appendChild(title);
-            var meta = document.createElement("p");
-            meta.className = "deal-meta";
-            var parts = [];
-            if (l.seller) parts.push("Seller: " + (l.seller.fullName || l.seller.email));
-            if (l.subscribers) parts.push("Subscribers: " + l.subscribers);
-            parts.push("Status: " + (l.status || ""));
-            if (l.deal) {
-              parts.push("Deal: " + l.deal.status);
-              if (l.deal.paymentMethod) parts.push("Paid via: " + l.deal.paymentMethod);
-              if (l.deal.paymentRef) parts.push("Ref: " + l.deal.paymentRef);
-              if (l.deal.paymentSender && (l.deal.paymentSender.name || l.deal.paymentSender.account)) parts.push("Payment sent from: " + (l.deal.paymentSender.name || "—") + " (" + (l.deal.paymentSender.account || l.deal.paymentSender.mobile || "—") + ")");
-              if (l.deal.paymentRejectReason) parts.push("Last reject reason: " + l.deal.paymentRejectReason);
-              parts.push("Fee (5%): Rs. " + l.deal.fee + "  •  Buyer pays total: Rs. " + l.deal.total);
-            } else {
-              parts.push("No deal yet — payment approval tabhi aayegi jab buyer payment report kare.");
-            }
-            meta.textContent = parts.join("  •  ");
-            card.appendChild(meta);
-            if (l.deal && l.deal.paymentSenderMismatch) {
-              var mwarn = document.createElement("div");
-              mwarn.className = "mismatch-warn";
-              mwarn.textContent = "⚠ SENDER MISMATCH — payment buyer ke apne account se nahi aayi. Approve mat karein. Return to Sender dabayein.";
-              card.appendChild(mwarn);
-            }
-            if (l.deal && l.deal.status === "pending-approval") {
-              var note = document.createElement("p");
-              note.className = "section-note";
-              note.textContent = "Confirm karein: payment aap ke Bank / Binance / Payoneer mein mili? Approve dabate hi deal start ho jayegi (Admin Approved).";
-              card.appendChild(note);
-              var result = document.createElement("div");
-              result.className = "deal-result"; result.setAttribute("aria-live", "polite");
-              var actions = document.createElement("div");
-              actions.className = "deal-actions";
-              var btnApprove = document.createElement("button");
-              btnApprove.type = "button"; btnApprove.className = "btn-approve"; btnApprove.textContent = "Approve Payment";
-              var btnReject = document.createElement("button");
-              btnReject.type = "button"; btnReject.className = "btn-reject"; btnReject.textContent = "Reject";
-              btnApprove.addEventListener("click", function () { runApprovalAction(l.deal, "approve", result, [btnApprove, btnReject]); });
-              btnReject.addEventListener("click", function () { openRejectReason(l.deal, "reject", result, [btnApprove, btnReject]); });
-              actions.appendChild(btnApprove); actions.appendChild(btnReject);
-              if (l.deal.paymentSenderMismatch) {
-                var btnReturn2 = document.createElement("button");
-                btnReturn2.type = "button"; btnReturn2.className = "btn-return"; btnReturn2.textContent = "Return to Sender";
-                btnReturn2.addEventListener("click", function () { openRejectReason(l.deal, "return", result, [btnApprove, btnReject, btnReturn2]); });
-                actions.appendChild(btnReturn2);
-              }
-              card.appendChild(actions); card.appendChild(result);
-            }
-            listingsList.appendChild(card);
-          });
-        }
-
         function renderUsersView(users) {
           usersViewList.innerHTML = "";
           if (!Array.isArray(users) || users.length === 0) {
@@ -1751,82 +2056,36 @@
           });
         }
 
-        function runDealAction(deal, action, resultEl, buttons) {
-          if (!ownerPin) {
-            resultEl.className = "deal-result show err";
-            resultEl.textContent = "Enter the Owner PIN above and tap Open first.";
-            return;
-          }
-          var id = dealIdOf(deal);
-          buttons.forEach(function (b) { b.disabled = true; });
-          resultEl.className = "deal-result show";
-          resultEl.style.background = "transparent";
-          resultEl.textContent = "Working…";
-
-          var request;
-          if (action === "confirm") {
-            request = postJson("/api/confirmpayment", { ownerPin: ownerPin, dealId: id, id: id });
-          } else if (action === "release") {
-            request = postJson("/api/ownerresolve", {
-              ownerPin: ownerPin, dealId: id, id: id,
-              action: "release", resolution: "release_to_seller", outcome: "release_to_seller"
-            });
-          } else {
-            request = postJson("/api/ownerresolve", {
-              ownerPin: ownerPin, dealId: id, id: id,
-              action: "refund", resolution: "refund_to_buyer", outcome: "refund_to_buyer"
-            });
-          }
-
-          request.then(function (r) {
-            buttons.forEach(function (b) { b.disabled = false; });
-            resultEl.style.background = "";
-            if (r.status === 404) {
-              resultEl.className = "deal-result show err";
-              resultEl.textContent = REACH_ERROR + " " + NOT_LIVE_NOTICE;
-              return;
-            }
-            if (!r.ok) {
-              resultEl.className = "deal-result show err";
-              var m = r.data && (r.data.error || r.data.message);
-              resultEl.textContent = m ? String(m) : "The server did not accept this action. Please try again.";
-              return;
-            }
-            resultEl.className = "deal-result show ok";
-            resultEl.textContent =
-              action === "confirm" ? "Payment confirmed for this deal." :
-              action === "release" ? "Funds released to the seller for this deal." :
-              "Funds refunded to the buyer for this deal.";
-            loadPanel(false);
-          }).catch(function () {
-            buttons.forEach(function (b) { b.disabled = false; });
-            resultEl.style.background = "";
-            resultEl.className = "deal-result show err";
-            resultEl.textContent = REACH_ERROR;
-          });
-        }
-
-        /* ---------- v1.4.9 live-attach: connection + problems bar ---------- */
-        function renderConnBar(problems, down, serverVersion) {
-          if (!connBar) { connBar = document.getElementById("connBar"); problemsBox = document.getElementById("problemsBox"); }
-          if (!connBar) return;
+        /* v1.4.16: the green "Connected" bar is GONE. Only red problem
+           alerts show (v1.4.9 live feed): if the server is down or any
+           problem exists, it shows in red here. No green box when all is
+           well — the panel just shows the 4 boxes. */
+        function renderProblems(problems, down) {
+          if (!problemsBox) { problemsBox = document.getElementById("problemsBox"); }
+          if (!problemsBox) return;
           problemsBox.innerHTML = "";
           if (down) {
-            connBar.className = "conn-bar bad";
-            connBar.textContent = "● Server nahi mil raha — panel live nahi hai. Connection ya server check karein, phir Refresh dabayen.";
-            problemsBox.style.display = "none";
+            problemsBox.style.display = "block";
+            var row0 = document.createElement("div");
+            row0.className = "problem-row";
+            var b0 = document.createElement("b");
+            b0.textContent = "⛔ Server nahi mil raha";
+            row0.appendChild(b0);
+            var t0 = document.createElement("div");
+            t0.textContent = "Panel live nahi hai. Connection ya server check karein.";
+            row0.appendChild(t0);
+            problemsBox.appendChild(row0);
             return;
           }
           var list = Array.isArray(problems) ? problems : [];
-          if (list.length === 0) {
-            connBar.className = "conn-bar ok";
-            connBar.textContent = "● Connected — sab theek hai" + (serverVersion && serverVersion.name ? "  •  Server v" + serverVersion.name : "");
-            problemsBox.style.display = "none";
-            return;
-          }
+          if (list.length === 0) { problemsBox.style.display = "none"; return; }
           var errs = list.filter(function (x) { return x.severity !== "warning"; }).length;
-          connBar.className = "conn-bar bad";
-          connBar.textContent = "● Problem hai — " + list.length + " masla" + (list.length > 1 ? "y" : "") + " mila" + (errs ? " (" + errs + " zaroori)" : "") + " — neeche dekhein.";
+          var head = document.createElement("div");
+          head.className = "problem-row";
+          var hb = document.createElement("b");
+          hb.textContent = "⛔ Problem hai — " + list.length + " masla" + (list.length > 1 ? "y" : "") + " mila" + (errs ? " (" + errs + " zaroori)" : "");
+          head.appendChild(hb);
+          problemsBox.appendChild(head);
           list.forEach(function (pr) {
             var row = document.createElement("div");
             row.className = "problem-row" + (pr.severity === "warning" ? " warn" : "");
@@ -1853,21 +2112,21 @@
         function pollProblems() {
           if (!ownerPin) return Promise.resolve();
           return postJson("/api/adminproblems", { ownerPin: ownerPin }).then(function (r) {
-            if (!r.ok || !r.data || !r.data.ok) { renderConnBar(null, true); return; }
-            renderConnBar(r.data.problems || [], false, r.data.serverVersion);
+            if (!r.ok || !r.data || !r.data.ok) { renderProblems(null, true); return; }
+            renderProblems(r.data.problems || [], false);
             if (r.data.counts) setCounts(r.data.counts);
-          }).catch(function () { renderConnBar(null, true); });
+          }).catch(function () { renderProblems(null, true); });
         }
         function startProblemPolling() {
           if (_pollTimer) return;
           _pollTimer = setInterval(function () {
             pollProblems();
-            var inboxView = document.getElementById("view-inbox");
-            if (inboxView && inboxView.classList.contains("show") && !openInboxDealId) loadInboxThreads();
-            var supportView = document.getElementById("view-support");
-            if (supportView && supportView.classList.contains("show") && !openSupportRequestId) loadSupport();
+            refreshLists();
+            if (currentView() === "chats" && !openInboxDealId) loadInboxThreads();
+            if (currentView() === "chats" && !openSupportRequestId) loadSupport();
           }, 10000);
         }
+
         /* ---------- v1.4.15: Help & Support inbox ----------
            Users send help requests from Profile → Help & Support; they
            land here with name, topic, time and Open/Replied status.
@@ -2034,12 +2293,12 @@
         /* ---------- v1.4.9 Inbox: approval threads ---------- */
         function inboxMetaParts(d) {
           var parts = [];
-          if (d.price != null) parts.push("Amount: Rs. " + d.price);
-          if (d.fee != null) parts.push("Fee (5%): Rs. " + d.fee);
-          if (d.total != null) parts.push("Total: Rs. " + d.total);
-          var buyer = d.buyer && (d.buyer.fullName || d.buyer.email);
+          if (d.price != null) parts.push("Amount: " + fmtAmt(d.price, curOf(d)));
+          if (d.fee != null) parts.push("Fee (5%): " + fmtAmt(d.fee, curOf(d)));
+          if (d.total != null) parts.push("Total: " + fmtAmt(d.total, curOf(d)));
+          var buyer = pickText(d, ["buyerName", "buyer", "buyerEmail"]);
           if (buyer) parts.push("Buyer: " + buyer);
-          var seller = d.seller && (d.seller.fullName || d.seller.email);
+          var seller = pickText(d, ["sellerName", "seller", "sellerEmail"]);
           if (seller) parts.push("Seller: " + seller);
           if (d.paymentMethod) parts.push("Paid via: " + d.paymentMethod);
           if (d.paymentRef) parts.push("Txn ID: " + d.paymentRef);
@@ -2055,6 +2314,13 @@
             }
           }).catch(function () {});
         }
+        function inboxPillClass(st) {
+          if (st === "pending-approval") return "amber";
+          if (st === "admin-approved" || st === "buyer-confirmed" || st === "done") return "green";
+          if (st === "cancel-requested" || st === "channel-returned") return "purple";
+          if (st === "cancelled" || st === "refunded" || st === "expired") return "red";
+          return "grey";
+        }
         function renderInboxThreads(threads) {
           var host = document.getElementById("inboxList");
           if (!host) return;
@@ -2067,53 +2333,50 @@
             return;
           }
           threads.forEach(function (d) {
-            var card = document.createElement("div");
-            card.className = "deal-card inbox-thread";
-            var title = document.createElement("p");
-            title.className = "deal-title";
-            title.textContent = "Deal " + (dealIdOf(d) || "");
-            card.appendChild(title);
-            var meta = document.createElement("p");
-            meta.className = "deal-meta";
-            meta.textContent = inboxMetaParts(d).join("  •  ");
-            card.appendChild(meta);
+            var row = document.createElement("div");
+            row.className = "inbox-row";
+            var av = document.createElement("div");
+            av.className = "inbox-avatar";
+            var buyer = pickText(d, ["buyerName", "buyer", "buyerEmail"]);
+            av.textContent = avatarInitial(buyer);
+            row.appendChild(av);
+            var main = document.createElement("div");
+            main.className = "inbox-main";
+            var nm = document.createElement("div");
+            nm.className = "inbox-name";
+            nm.textContent = buyer || "—";
+            main.appendChild(nm);
+            var sub = document.createElement("div");
+            sub.className = "inbox-sub";
+            var parts = [];
+            var code = pickText(d, ["dealCode"]) || dealIdOf(d);
+            if (code) parts.push(code);
+            if (d.price != null) parts.push(fmtAmt(d.price, curOf(d)));
+            sub.textContent = parts.join("  •  ");
+            main.appendChild(sub);
+            if (d.lastMessage) {
+              var last = document.createElement("div");
+              last.className = "inbox-last";
+              var who = d.lastMessage.senderLabel === "admin" ? "You" : (d.lastMessage.senderName || d.lastMessage.senderLabel || "");
+              last.textContent = (who ? who + ": " : "") + (d.lastMessage.text || "");
+              main.appendChild(last);
+            }
             if (d.paymentSenderMismatch) {
               var warn = document.createElement("div");
               warn.className = "mismatch-warn";
               warn.textContent = "⚠ SENDER MISMATCH — payment buyer ke apne account se nahi aayi.";
-              card.appendChild(warn);
+              main.appendChild(warn);
             }
-            var expMs = (d.approvalExpiresAt || d.approvalExpiresInMs != null) ? (d.approvalExpiresAt ? (d.approvalExpiresAt - Date.now()) : d.approvalExpiresInMs) : null;
-            if (d.status === "pending-approval" && expMs != null) {
-              var timer = document.createElement("div");
-              timer.className = "approval-timer";
-              timer.setAttribute("data-approval-expires", String(d.approvalExpiresAt || (Date.now() + expMs)));
-              timer.textContent = "⏳ Approve within " + fmtApprovalLeft(expMs);
-              card.appendChild(timer);
-            }
-            if (d.paymentProof && d.paymentProof.dataUrl) {
-              var shot = document.createElement("div");
-              shot.className = "inbox-shot";
-              var img = document.createElement("img");
-              img.src = d.paymentProof.dataUrl;
-              img.alt = "Payment screenshot";
-              shot.appendChild(img);
-              card.appendChild(shot);
-            }
-            var badge = document.createElement("span");
-            badge.className = "deal-status";
-            badge.textContent = d.status === "pending-approval" ? "Pending approval" : (d.status || "");
-            card.appendChild(badge);
-            if (d.lastMessage) {
-              var last = document.createElement("p");
-              last.className = "deal-meta";
-              last.textContent = "Last: " + (d.lastMessage.senderName || d.lastMessage.senderLabel || "") + ": " + (d.lastMessage.text || "");
-              card.appendChild(last);
-            }
-            card.addEventListener("click", function () { openInboxThread(dealIdOf(d)); });
-            host.appendChild(card);
+            row.appendChild(main);
+            var pill = document.createElement("span");
+            pill.className = "pill " + inboxPillClass(d.status);
+            pill.textContent = dealStatusLabel(d.status);
+            row.appendChild(pill);
+            row.addEventListener("click", function () { openInboxThread(dealIdOf(d)); });
+            host.appendChild(row);
           });
         }
+
         function openInboxThread(dealId) {
           if (!dealId) return;
           openInboxDealId = dealId;
@@ -2217,7 +2480,6 @@
           clearMessages();
           if (showLoadingNote) show(infoMsg, "Connecting to the server…");
           openBtn.disabled = true;
-          refreshBtn.disabled = true;
 
           var healthData = null;
 
@@ -2237,7 +2499,6 @@
                 postJson("/api/adminlist", { ownerPin: ownerPin }),
                 postJson("/api/adminapprovals", { ownerPin: ownerPin }),
                 postJson("/api/admindisputes", { ownerPin: ownerPin }),
-                postJson("/api/adminlistings", { ownerPin: ownerPin }),
                 postJson("/api/admindirectchats", { ownerPin: ownerPin }),
                 postJson("/api/adminproblems", { ownerPin: ownerPin }),
                 postJson("/api/admindealthreads", { ownerPin: ownerPin })
@@ -2249,32 +2510,29 @@
               var list = results[1];
               var approvalsRes = results[2];
               var disputesRes = results[3];
-              var listingsRes = results[4];
-              var directRes = results[5];
-              var problemsRes = results[6];
-              var threadsRes = results[7];
+              var directRes = results[4];
+              var problemsRes = results[5];
+              var threadsRes = results[6];
 
               if (stats.status === 404 || list.status === 404) {
                 showUnreachable();
-                renderUsers(null);
-                renderDeals(null);
                 renderApprovals(null);
                 renderDisputes(null);
+                renderDeals(null, dealsViewList);
                 return;
               }
               if (stats.status === 401 || stats.status === 403 || list.status === 401 || list.status === 403) {
                 show(errorMsg, "Owner PIN ghalat hai — PIN dobara check karke likhein.");
                 dashboard.classList.remove("show");
-                renderUsers(null);
-                renderDeals(null);
                 renderApprovals(null);
                 renderDisputes(null);
+                renderDeals(null, dealsViewList);
                 return;
               }
               // Wrong PIN: the server answers HTTP 200 with
               // {ok:false, error:"Owner PIN ghalat hai."}, so the 401/403
               // check above never fires. Catch it here and show it in red
-              // below the PIN box instead of an empty "Connected" panel.
+              // below the PIN box instead of an empty panel.
               var coreErr = null;
               [stats, list].forEach(function (r) {
                 if (r && r.data && r.data.ok === false && r.data.error) coreErr = String(r.data.error);
@@ -2282,10 +2540,9 @@
               if (coreErr) {
                 show(errorMsg, /pin/i.test(coreErr) ? "Owner PIN ghalat hai — PIN dobara check karke likhein." : coreErr);
                 dashboard.classList.remove("show");
-                renderUsers(null);
-                renderDeals(null);
                 renderApprovals(null);
                 renderDisputes(null);
+                renderDeals(null, dealsViewList);
                 return;
               }
 
@@ -2301,63 +2558,57 @@
               });
 
               if (list.ok) {
-                renderUsers(users);
-                renderDeals(deals);
                 // Payment approvals + dispute chats (new endpoints; fall back
                 // to the lists bundled inside /api/adminlist on older servers).
                 var approvals = null;
                 if (approvalsRes && approvalsRes.ok && approvalsRes.data && Array.isArray(approvalsRes.data.approvals)) approvals = approvalsRes.data.approvals;
                 else if (list.data && Array.isArray(list.data.pendingApprovals)) approvals = list.data.pendingApprovals;
-                renderApprovals(approvals);
+                cacheApprovals = approvals || [];
                 var disputes = null;
                 if (disputesRes && disputesRes.ok && disputesRes.data && Array.isArray(disputesRes.data.disputes)) disputes = disputesRes.data.disputes;
                 else if (list.data && Array.isArray(list.data.disputes)) disputes = list.data.disputes;
                 window._lastDisputes = disputes;
                 renderDisputes(disputes);
-                // Inner screens (Chats / Deals / Listings / Users)
+                // Inner screens (Users / Approval / Chats / Deals)
                 cacheUsers = users || [];
                 cacheDeals = deals || [];
                 cacheDealsByUser = (list.data && Array.isArray(list.data.dealsByUser)) ? list.data.dealsByUser : [];
-                cacheListings = (listingsRes && listingsRes.ok && listingsRes.data && Array.isArray(listingsRes.data.listings)) ? listingsRes.data.listings : [];
                 cacheDirectChats = (directRes && directRes.ok && directRes.data && Array.isArray(directRes.data.chats)) ? directRes.data.chats : [];
                 renderDirectChats(cacheDirectChats);
-                renderDealsByUser(cacheDealsByUser);
-                renderDeals(cacheDeals, dealsViewList);
-                renderListingsView(cacheListings);
                 renderUsersView(cacheUsers);
-                // v1.4.9 live-attach: connection + problems bar (same server,
-                // same data as the app) + Inbox threads. Polls every 10s.
+                renderDeals(cacheDeals, dealsViewList);
+                refreshApprovalLists();
+                // v1.4.9 live-attach: problems only (red). The green
+                // Connected box is gone in v1.4.16. Polls every 10s.
                 if (problemsRes && problemsRes.ok && problemsRes.data && problemsRes.data.ok) {
-                  renderConnBar(problemsRes.data.problems || [], false, problemsRes.data.serverVersion);
+                  renderProblems(problemsRes.data.problems || [], false);
                   if (problemsRes.data.counts) setCounts(problemsRes.data.counts);
                 } else if (problemsRes) {
-                  renderConnBar(null, true);
+                  renderProblems(null, true);
                 }
+                updateApprovalCount();
                 var threads = (threadsRes && threadsRes.ok && threadsRes.data && Array.isArray(threadsRes.data.threads)) ? threadsRes.data.threads : [];
                 cacheInboxThreads = threads;
                 renderInboxThreads(threads);
                 if (openInboxDealId) openInboxThread(openInboxDealId);
                 startProblemPolling();
                 if (openDirectUserId) openDirectChat(openDirectUserId);
-                show(okMsg, "Connected. Showing the latest data from the server.");
               } else {
                 var m = list.data && (list.data.error || list.data.message);
                 show(errorMsg, m ? String(m) : REACH_ERROR);
-                renderUsers(null);
-                renderDeals(null);
                 renderApprovals(null);
                 renderDisputes(null);
+                renderDeals(null, dealsViewList);
               }
             })
             .catch(function () {
               hide(infoMsg);
               dashboard.classList.remove("show");
-              renderConnBar(null, true);
+              renderProblems(null, true);
               showUnreachable();
             })
             .then(function () {
               openBtn.disabled = false;
-              refreshBtn.disabled = false;
             });
         }
 
@@ -2374,14 +2625,6 @@
           loadPanel(true);
         });
 
-        refreshBtn.addEventListener("click", function () {
-          if (!ownerPin) {
-            clearMessages();
-            show(errorMsg, "Please enter the Owner PIN first.");
-            return;
-          }
-          loadPanel(true);
-        });
       })();
     </script>
   </body>
