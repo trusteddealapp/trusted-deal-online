@@ -67,8 +67,8 @@ const AUTO_RELEASE_AFTER_7_DAYS = process.env.AUTO_RELEASE_AFTER_7_DAYS === '1';
 const OWNER_PIN = process.env.OWNER_PIN || '';
 // App version the server expects (v1.4.9). The panel flags any account
 // whose app reports an older versionCode via /api/mydeals.
-const SERVER_APP_VERSION_CODE = 21; /* v1.4.16: matches app versionCode 21 */
-const SERVER_APP_VERSION_NAME = '1.4.16';
+const SERVER_APP_VERSION_CODE = 22; /* v1.4.17: matches app versionCode 22 */
+const SERVER_APP_VERSION_NAME = '1.4.17';
 
 const DEFAULT_SETTINGS = { appName: 'Trusted Deal', appEmail: '', currency: 'Rs.' };
 // Normalises a partial/empty db.json (e.g. the repo's `{}` seed): every missing
@@ -190,7 +190,10 @@ function senderMatchesBuyer(buyer, sender) {
   const bt = bn.split(' '), st = sn.split(' ');
   return bt[0] === st[0] && bt[bt.length - 1] === st[st.length - 1];
 }
-function adminUser(p) { return { id: p.id, fullName: p.fullName, email: p.email, emailVerified: p.emailVerified, blocked: p.blocked, createdAt: p.createdAt }; }
+function adminUser(p) { return { id: p.id, fullName: p.fullName, email: p.email, mobile: p.mobile, emailVerified: p.emailVerified, blocked: p.blocked, createdAt: p.createdAt }; }
+// NOTE: adminUser is returned ONLY by OWNER_PIN-gated /api/adminlist — the
+// mobile is shown to the Owner in the panel only, never to the other side
+// of a chat and never in dealPublic / pubUser.
 // CONFIRMED-USERS-ONLY RULE (Mister Ibrahim, 5 Dec 2026): the Admin Panel
 // counts/lists ONLY users who signed up AND verified via email OTP. Demo /
 // sample names are never shown; an unverified account appears nowhere in
@@ -1012,6 +1015,29 @@ const routes = {
     dealThreadMessage(d, 'system', 'Admin ne buyer ko refund kar diya (' + normCurrency(d.currency) + ' ' + refund + ') — ' + (d.dealCode || d.id), 'system');
     saveDb();
     return { ok: true, deal: dealPublic(d) };
+  },
+  // v1.4.17 — WIPE DEMO DEALS + CHATS (user order 5 Dec 2026 ~21:29 PKT):
+  // clears ALL deals + all chat/message tables so the app looks fresh
+  // like a new user. SIGN-UPS STAY — users, sessions, settings, otps
+  // and listings are NEVER touched. Only the Owner PIN can call it,
+  // from the panel's Deals screen (two confirms there). Live data lives
+  // on the Suga volume (/app/data/db.json) — a GitHub push alone cannot
+  // wipe it, which is why this endpoint exists.
+  'POST /api/adminwipedemos': (b) => {
+    if (!OWNER_PIN || b.ownerPin !== OWNER_PIN) return { ok: false, error: 'Owner PIN ghalat hai.' };
+    const dealsRemoved = db.deals.length;
+    const chatsRemoved = db.chats.length + db.directChats.length + db.supportRequests.length;
+    db.deals = [];
+    db.chats = [];
+    db.messages = [];
+    db.dealMessages = [];
+    db.directChats = [];
+    db.directMessages = [];
+    db.supportRequests = [];
+    db.supportMessages = [];
+    db.issues = [];
+    saveDb();
+    return { ok: true, dealsRemoved, chatsRemoved, usersKept: db.users.length };
   },
   // Owner resolves a dispute: release to seller OR refund to buyer.
   // Owner-only call allowed: a valid OWNER_PIN alone is enough (admin panel has
