@@ -638,6 +638,25 @@
       }
       .direct-item .c-title { font-weight: 800; }
       .direct-item .c-sub { color: var(--muted); font-size: 0.9rem; }
+      /* v1.4.19 — Chats redesign: unread-count badge on a Normal chat
+         row (only where there ARE unread messages), a chevron on every
+         tappable row, a red Dispute label on dispute rows, and the
+         "New Chat" pill shown where a dispute has no chat yet. */
+      .direct-item .c-body { flex: 1; min-width: 0; }
+      .direct-item .c-right { flex: 0 0 auto; display: flex; align-items: center; gap: 8px; }
+      .unread-badge {
+        background: var(--purple); color: #fff;
+        border-radius: 999px; padding: 3px 9px;
+        font-size: .8rem; font-weight: 800; white-space: nowrap;
+      }
+      .row-chev { color: var(--purple); font-size: 1.3rem; font-weight: 800; }
+      .deal-status.st-disputed { background: #fee2e2; color: #991b1b; }
+      .new-chat-pill {
+        display: inline-block;
+        border: 2px solid var(--purple); color: var(--purple);
+        border-radius: 999px; padding: 3px 12px;
+        font-weight: 800; font-size: .9rem; margin-bottom: 8px;
+      }
       .summary-card {
         border: 1px solid var(--line);
         border-radius: 14px;
@@ -882,7 +901,7 @@
                Connected box, no tabs row, no "Deals — per person" and no
                "All deals" on the main screen. No red problem boxes either
                (user order 5 Dec 2026 ~21:13 PKT — reports live in
-               Chats → Help & Support now). Tap a box for its inner
+               the Help Support view now). Tap a box for its inner
                screen — it opens as a NEW FULL screen, not below. -->
           <div id="view-main" class="view show">
             <div class="counts" id="countsGrid">
@@ -915,9 +934,10 @@
                  "Buyer ne Cancel kiya" section are GONE from this screen
                  (user crossed them out with a red X) — the release system
                  and the cancel→refund flow live INSIDE each row's detail
-                 (Approval detail) and, as a re-entry path, in the deal
-                 thread in Chats. No Reports section here — reports live
-                 in Chats → Help & Support. -->
+                 (Approval detail). v1.4.19: the old deal-thread re-entry
+                 in Chats is retired — release/refund now also live in the
+                 dispute chat screen. No Reports section here — reports live
+                 in the Help Support view. -->
             <div id="approvalListWrap">
               <div class="section">
                 <h3>Payment approvals</h3>
@@ -933,74 +953,98 @@
 
           <div class="view" id="view-chats">
             <div class="inner-head"><button type="button" class="back-btn" data-back="main" aria-label="Back">←</button><h2>Inbox — Chats</h2></div>
-            <!-- v1.4.17 — Help Support is a row at the top of Chats (demo).
-                 Tap it → the full Help Support screen opens (own view).
-                 Reports arrive under Help & Support, NOT in Approval. -->
-            <button type="button" class="help-row" id="helpSupportRow">
-              <span class="h-ico">?</span>
-              <span class="h-who"><span class="h-name">Help Support</span><span class="h-sub">Report a problem / get help</span></span>
-              <span class="h-chev">›</span>
-            </button>
+            <!-- v1.4.19 — CHATS REDESIGN (user corrections 5 Dec 2026
+                 ~22:56 + ~23:04 PKT): tap the Chats box → the Inbox
+                 opens DIRECTLY. "Help & Support" appears NOWHERE on
+                 this screen — not as a row, not as a card, not as a
+                 title/header (the 23:00 "title" idea was cancelled by
+                 the user, angry, ~23:04 PKT). Below the header the
+                 names show: Normal chat first (rows with ">" +
+                 unread-count badge), then a SEPARATE Dispute chat
+                 section below (disputed users, red Dispute label).
+                 The chat box is a HELPLINE. No Complete/Cancel row
+                 labels; deal status stays visible inside each chat's
+                 deal card. Tapping any row opens its chat in a NEW
+                 FULL screen — never inline below on this screen. -->
             <div class="section">
-              <div id="inboxList"></div>
-              <div id="inboxThreadBox" style="display:none">
-                <div class="chat-head"><span id="inboxThreadTitle">Thread</span><span class="deal-status" id="inboxThreadStatus"></span></div>
-                <div id="inboxThreadSummary"></div>
-                <div id="inboxThreadMessages" class="chat-messages"></div>
-                <div class="deal-actions" id="inboxThreadActions"></div>
-                <div class="chat-input-row">
-                  <input id="inboxReplyInput" type="text" placeholder="Buyer/seller ko message likhein…" autocomplete="off" />
-                  <button class="btn-open btn-send" id="inboxSendBtn" type="button">Send</button>
-                </div>
-                <div class="deal-result" id="inboxThreadResult" aria-live="polite"></div>
-                <div class="deal-actions"><button class="btn-open" id="inboxBackBtn" type="button">← Back to Inbox</button></div>
-              </div>
+              <h3>Normal chat</h3>
+              <p class="section-note">Users se seedha chat — kisi user par tap karein, chat alag screen mein khulegi. Unread messages ka count row par dikhta hai. Call button kahin nahi hai.</p>
+              <div id="normalChatsList"></div>
             </div>
             <div class="section">
-              <h3>Disputes — chats with Admin</h3>
-              <p class="section-note">Dispute wali chat sirf buyer aur aap ke darmiyan hai (seller is mein nahi). Kisi chat par tap karein, jawab likhein, phir Release ya Refund se faisla karein.</p>
-              <div id="disputesList"></div>
-              <div id="disputeChatBox" style="display:none">
-                <div class="chat-head"><span id="disputeChatTitle">Dispute chat</span><span class="deal-status" id="disputeChatStatus"></span></div>
-                <div id="disputeMessages" class="chat-messages"></div>
-                <div class="chat-input-row">
-                  <input id="disputeReplyInput" type="text" placeholder="Type a reply to the buyer…" autocomplete="off" />
-                  <button class="btn-open btn-send" id="disputeSendBtn" type="button">Send</button>
-                </div>
-                <div class="section-note" style="margin:10px 0 4px">Message seller — use this to tell the seller to take the channel back and recover the account. The seller sees it in the Deal Chat as Admin.</div>
-                <div class="chat-input-row">
-                  <input id="disputeSellerInput" type="text" placeholder="Seller ko message — channel wapas lene aur account recover karne ke liye…" autocomplete="off" />
-                  <button class="btn-open btn-send" id="disputeSellerSendBtn" type="button">Send to seller</button>
-                </div>
-                <div class="deal-actions">
-                  <button class="btn-release" id="disputeReleaseBtn" type="button">Release to seller</button>
-                  <button class="btn-refund" id="disputeRefundBtn" type="button">Refund to buyer — Payment Back</button>
-                </div>
-                <div class="deal-result" id="disputeChatResult" aria-live="polite"></div>
-                <div class="deal-actions"><button class="btn-open" id="disputeBackBtn" type="button">← Back to Disputes</button></div>
-              </div>
+              <h3>Dispute chat</h3>
+              <p class="section-note">Dispute wali chat sirf buyer aur aap ke darmiyan hai. Kisi dispute par tap karein, poori chat alag screen mein khulegi — jawab likhein, phir Release ya Refund se faisla karein.</p>
+              <div id="inboxDisputesList"></div>
             </div>
+          </div>
+
+          <!-- v1.4.19 — Dispute chat = NEW FULL SEPARATE SCREEN (main
+               complaint 5 Dec 2026 ~22:40 PKT). Header: "Dispute —
+               TD-XXXXXX" + buyer name. ONE message box only (buyer
+               reply); the old "Send to seller" box + button + line
+               are GONE from here (user revision ~22:45 PKT) — the
+               seller is reached through the "Chat with seller" entry
+               below, which opens the seller's OWN separate screen. -->
+          <div class="view" id="view-dispute-chat">
+            <div class="inner-head"><button type="button" class="back-btn" data-back="chats" aria-label="Back to Chats">←</button><h2 id="disputeChatTitle">Dispute chat</h2></div>
             <div class="section">
-              <h3>Direct chats — users</h3>
-              <p class="section-note">Kisi bhi user se seedha chat karein — ye chat us user ki app mein dikhegi. Kisi user par tap karein, chat khulegi. Call button kahin nahi hai.</p>
-              <div id="directChatsList"></div>
-              <div id="directChatBox" class="chat-box" style="display:none">
-                <div class="chat-head"><span id="directChatTitle">Chat</span><span class="chat-menu">⋮</span><button type="button" class="chat-menu-btn" id="directChatMenuBtn" aria-label="Chat options">⋮</button></div>
-                <div id="directMessages" class="chat-messages"></div>
-                <div class="chat-input-row">
-                  <input id="directReplyInput" type="text" placeholder="Type a reply to the user…" autocomplete="off" />
-                  <button class="btn-open btn-send" id="directSendBtn" type="button">Send</button>
-                </div>
-                <div class="deal-result" id="directChatResult" aria-live="polite"></div>
-                <div class="deal-actions"><button class="btn-open" id="directChatBackBtn" type="button">← Back to Direct chats</button></div>
+              <div id="disputeDealSummary"></div>
+              <div id="disputeMessages" class="chat-messages"></div>
+              <div class="deal-actions">
+                <button class="btn-open" id="disputeSellerChatBtn" type="button">💬 Chat with seller — <span id="disputeSellerName"></span></button>
               </div>
+              <div class="chat-input-row">
+                <input id="disputeReplyInput" type="text" placeholder="Type a reply to the buyer…" autocomplete="off" />
+                <button class="btn-open btn-send" id="disputeSendBtn" type="button">Send</button>
+              </div>
+              <div class="deal-actions">
+                <button class="btn-release" id="disputeReleaseBtn" type="button">Release to seller</button>
+                <button class="btn-refund" id="disputeRefundBtn" type="button">Refund to buyer — Payment Back</button>
+              </div>
+              <div class="deal-result" id="disputeChatResult" aria-live="polite"></div>
+            </div>
+          </div>
+
+          <!-- v1.4.19 — Normal chat = NEW FULL SEPARATE SCREEN. Header is
+               back arrow + user name only, NO call button anywhere. -->
+          <div class="view" id="view-direct-chat">
+            <div class="inner-head"><button type="button" class="back-btn" data-back="chats" aria-label="Back to Chats">←</button><h2 id="directChatTitle">Chat</h2></div>
+            <div class="section">
+              <div id="directMessages" class="chat-messages"></div>
+              <div class="chat-input-row">
+                <input id="directReplyInput" type="text" placeholder="Type a reply to the user…" autocomplete="off" />
+                <button class="btn-open btn-send" id="directSendBtn" type="button">Send</button>
+              </div>
+              <div class="deal-result" id="directChatResult" aria-live="polite"></div>
+            </div>
+          </div>
+
+          <!-- v1.4.19 — Seller's chat = its OWN NEW FULL SEPARATE SCREEN
+               (user order 5 Dec 2026 ~22:56 PKT). Opened from the
+               dispute screen's "Chat with seller" entry. Header shows
+               the seller name + deal TD- code; own message box. The
+               admin asks the seller "Aapke channel mein kya masla
+               tha?" here. -->
+          <div class="view" id="view-seller-chat">
+            <div class="inner-head"><button type="button" class="back-btn" data-back="dispute-chat" aria-label="Back to Dispute">←</button><h2 id="sellerChatTitle">Chat with seller</h2></div>
+            <div class="section">
+              <p class="section-note" id="sellerChatSub"></p>
+              <div id="sellerMessages" class="chat-messages"></div>
+              <div class="chat-input-row">
+                <input id="sellerReplyInput" type="text" placeholder="Type a message to the seller…" autocomplete="off" />
+                <button class="btn-open btn-send" id="sellerSendBtn" type="button">Send</button>
+              </div>
+              <div class="deal-result" id="sellerChatResult" aria-live="polite"></div>
             </div>
           </div>
 
           <div class="view" id="view-support">
             <div class="inner-head"><button type="button" class="back-btn" data-back="chats" aria-label="Back to Chats">←</button><h2>Help Support</h2></div>
-            <!-- v1.4.17 — Help & Support is its OWN full inner screen now
-                 (opened from the Help Support row at the top of Chats).
+            <!-- v1.4.17 — Help & Support is its OWN full inner screen.
+                 v1.4.19 NOTE: the Chats screen no longer links here (user
+                 order 5 Dec 2026 ~23:04 PKT — no Help & Support step in
+                 Chats); this view is kept for help requests + Reports
+                 and needs an entry point decided with him.
                  Section 1: users ki help requests. Section 2: Reports —
                  system problems / reports (check-expired etc.) arrive here
                  as plain rows, NOT as red boxes on the main screen. -->
@@ -1054,21 +1098,6 @@
           </div>
         </div>
       </section>
-
-      <!-- Full-screen direct chat — approved design: header is back arrow + name + three-dot menu only, NO call button anywhere -->
-      <div class="direct-full" id="directChatBox" role="dialog" aria-label="Direct chat">
-        <div class="direct-full-head">
-          <button class="back-btn" id="directChatBackBtn" type="button" aria-label="Back to chats">←</button>
-          <span class="df-title" id="directChatTitle">Chat</span>
-          <button class="menu-btn" id="directChatMenuBtn" type="button" aria-label="More options">⋯</button>
-        </div>
-        <div id="directMessages" class="chat-messages"></div>
-        <div class="chat-input-row">
-          <input id="directReplyInput" type="text" placeholder="Type a message…" autocomplete="off" />
-          <button class="btn-open btn-send" id="directSendBtn" type="button">Send</button>
-        </div>
-        <div class="deal-result" id="directChatResult" aria-live="polite"></div>
-      </div>
     </main>
 
     <!-- v1.4.14 — Choose reject reason (approved demo). Reject never fires
@@ -1109,22 +1138,27 @@
         var infoMsg = document.getElementById("infoMsg");
         var dashboard = document.getElementById("dashboard");
         var approvalsList = document.getElementById("approvalsList");
-        var disputesList = document.getElementById("disputesList");
-        var disputeChatBox = document.getElementById("disputeChatBox");
+        /* v1.4.19 — Chats redesign: dispute chat + normal chat + seller
+           chat are each their OWN full view now (view-dispute-chat,
+           view-direct-chat, view-seller-chat). The old inline boxes
+           (disputeChatBox / directChatBox / inboxThreadBox) are gone. */
         var disputeChatTitle = document.getElementById("disputeChatTitle");
-        var disputeChatStatus = document.getElementById("disputeChatStatus");
+        var disputeDealSummary = document.getElementById("disputeDealSummary");
         var disputeMessages = document.getElementById("disputeMessages");
         var disputeReplyInput = document.getElementById("disputeReplyInput");
         var disputeSendBtn = document.getElementById("disputeSendBtn");
-        var disputeSellerInput = document.getElementById("disputeSellerInput");
-        var disputeSellerSendBtn = document.getElementById("disputeSellerSendBtn");
+        var disputeSellerChatBtn = document.getElementById("disputeSellerChatBtn");
+        var disputeSellerName = document.getElementById("disputeSellerName");
         var disputeReleaseBtn = document.getElementById("disputeReleaseBtn");
         var disputeRefundBtn = document.getElementById("disputeRefundBtn");
         var disputeChatResult = document.getElementById("disputeChatResult");
         var openDisputeDealId = null;
+        var openDispute = null; // current dispute row (buyer/seller/dealCode)
         var openDirectUserId = null;
-        var cacheInboxThreads = [];
-        var openInboxDealId = null;
+        var openSellerUserId = null;
+        var openSellerDealCode = null;
+        var openSellerName = null;
+        var cacheDisputes = [];
         var _pollTimer = null;
         /* v1.4.17 — the red problem boxes are GONE from the main screen
            (user order 5 Dec 2026 ~21:13 PKT). Problems are only cached
@@ -1136,28 +1170,27 @@
         var cacheDeals = [];
         var cacheDealsByUser = [];
         var cacheDirectChats = [];
-        var directChatsList = document.getElementById("directChatsList");
-        var directChatBox = document.getElementById("directChatBox");
+        var normalChatsList = document.getElementById("normalChatsList");
+        var inboxDisputesList = document.getElementById("inboxDisputesList");
         var directChatTitle = document.getElementById("directChatTitle");
         var directMessages = document.getElementById("directMessages");
         var directReplyInput = document.getElementById("directReplyInput");
         var directSendBtn = document.getElementById("directSendBtn");
         var directChatResult = document.getElementById("directChatResult");
+        var sellerChatTitle = document.getElementById("sellerChatTitle");
+        var sellerChatSub = document.getElementById("sellerChatSub");
+        var sellerMessages = document.getElementById("sellerMessages");
+        var sellerReplyInput = document.getElementById("sellerReplyInput");
+        var sellerSendBtn = document.getElementById("sellerSendBtn");
+        var sellerChatResult = document.getElementById("sellerChatResult");
         var dealsViewList = document.getElementById("dealsViewList");
         var usersViewList = document.getElementById("usersViewList");
         var userDetailBox = document.getElementById("userDetailBox");
 
-        function closeDirectChat() {
-          directChatBox.classList.remove("open");
-          openDirectUserId = null;
-          renderDirectChats(cacheDirectChats);
-        }
-
         /* v1.4.16: 4 boxes on the main screen, each opens its inner
            screen (back arrow returns to main). No tabs row any more. */
         function showView(name) {
-          closeDirectChat();
-          ["main", "users", "approval", "chats", "deals", "support"].forEach(function (v) {
+          ["main", "users", "approval", "chats", "deals", "support", "dispute-chat", "direct-chat", "seller-chat"].forEach(function (v) {
             var el = document.getElementById("view-" + v);
             if (el) el.classList.toggle("show", v === name);
           });
@@ -1167,7 +1200,12 @@
              the main screen any more. */
           document.body.classList.toggle("inner-open", name !== "main");
           window.scrollTo(0, 0);
-          if (name === "chats") loadInboxThreads();
+          /* v1.4.19 — leaving a chat view clears its "open" state, so a
+             later loadPanel refresh never re-opens a chat the admin
+             already went back from. */
+          if (name === "chats" || name === "main") { openDisputeDealId = null; openDispute = null; openDirectUserId = null; openSellerUserId = null; openSellerDealCode = null; openSellerName = null; }
+          else if (name === "dispute-chat") { openSellerUserId = null; openSellerDealCode = null; openSellerName = null; }
+          if (name === "chats") renderInboxSections();
           if (name === "approval") refreshApprovalLists();
           if (name === "deals") renderDeals(cacheDeals, dealsViewList);
           if (name === "users") renderUsersView(cacheUsers);
@@ -1177,7 +1215,6 @@
         document.getElementById("boxApproval").addEventListener("click", function () { showView("approval"); });
         document.getElementById("boxChats").addEventListener("click", function () { showView("chats"); });
         document.getElementById("boxDeals").addEventListener("click", function () { showView("deals"); });
-        document.getElementById("helpSupportRow").addEventListener("click", function () { showView("support"); });
         document.querySelectorAll("[data-back]").forEach(function (b) {
           b.addEventListener("click", function () {
             var dest = b.getAttribute("data-back");
@@ -1939,7 +1976,9 @@
           if (!ownerPin) return Promise.resolve();
           return Promise.all([
             postJson("/api/adminlist", { ownerPin: ownerPin }),
-            postJson("/api/adminapprovals", { ownerPin: ownerPin })
+            postJson("/api/adminapprovals", { ownerPin: ownerPin }),
+            postJson("/api/admindirectchats", { ownerPin: ownerPin }),
+            postJson("/api/admindisputes", { ownerPin: ownerPin })
           ]).then(function (results) {
             var list = results[0], appr = results[1];
             if (list && list.ok && list.data) {
@@ -1949,10 +1988,15 @@
               if (Array.isArray(list.data.dealsByUser)) cacheDealsByUser = list.data.dealsByUser;
             }
             if (appr && appr.ok && appr.data && Array.isArray(appr.data.approvals)) cacheApprovals = appr.data.approvals;
+            var dc = results[2];
+            if (dc && dc.ok && dc.data && Array.isArray(dc.data.chats)) cacheDirectChats = dc.data.chats;
+            var dp = results[3];
+            if (dp && dp.ok && dp.data && Array.isArray(dp.data.disputes)) cacheDisputes = dp.data.disputes;
             var cur = currentView();
             if (cur === "approval") refreshApprovalLists();
             else if (cur === "deals") renderDeals(cacheDeals, dealsViewList);
             else if (cur === "users") renderUsersView(cacheUsers);
+            else if (cur === "chats") renderInboxSections();
             updateApprovalCount();
           }).catch(function () {});
         }
@@ -2049,47 +2093,144 @@
           });
         }
 
-        function renderDisputes(disputes) {
-          disputesList.innerHTML = "";
+        /* ---------- v1.4.19 — CHATS REDESIGN: the Chats screen (title
+           "Help & Support") holds TWO sections — Normal chat and
+           Dispute chat. Tapping a row opens a NEW FULL screen; nothing
+           renders inline below on this screen any more. ---------- */
+        function renderInboxSections() {
+          renderNormalChats(cacheDirectChats);
+          renderInboxDisputes(cacheDisputes);
+        }
+        function renderNormalChats(chats) {
+          normalChatsList.innerHTML = "";
+          if (!Array.isArray(chats) || chats.length === 0) {
+            var empty = document.createElement("div");
+            empty.className = "empty";
+            empty.textContent = "No users to chat with yet.";
+            normalChatsList.appendChild(empty);
+            return;
+          }
+          chats.forEach(function (x) {
+            if (!x || typeof x !== "object") return;
+            var item = document.createElement("button");
+            item.type = "button";
+            item.className = "direct-item" + (openDirectUserId === x.userId ? " active" : "");
+            var av = document.createElement("span");
+            av.className = "avatar";
+            av.textContent = avatarInitial(x.fullName);
+            var body = document.createElement("span");
+            body.className = "c-body";
+            var title = document.createElement("div");
+            title.className = "c-title";
+            title.textContent = x.fullName || "—";
+            var sub = document.createElement("div");
+            sub.className = "c-sub";
+            sub.textContent = (x.email || "") + (x.lastMessage && x.lastMessage.text ? "  •  " + x.lastMessage.text : "") + (x.blocked ? "  •  Blocked" : "");
+            body.appendChild(title); body.appendChild(sub);
+            var right = document.createElement("span");
+            right.className = "c-right";
+            var unread = Number(x.unreadCount) || 0;
+            if (unread > 0) {
+              var badge = document.createElement("span");
+              badge.className = "unread-badge";
+              badge.textContent = unread === 1 ? "1 message" : unread + " messages";
+              right.appendChild(badge);
+            }
+            var chev = document.createElement("span");
+            chev.className = "row-chev";
+            chev.textContent = "›";
+            right.appendChild(chev);
+            item.appendChild(av); item.appendChild(body); item.appendChild(right);
+            item.addEventListener("click", function () { openDirectChat(x.userId); });
+            normalChatsList.appendChild(item);
+          });
+        }
+        function renderInboxDisputes(disputes) {
+          inboxDisputesList.innerHTML = "";
           if (!Array.isArray(disputes) || disputes.length === 0) {
             var empty = document.createElement("div");
             empty.className = "empty";
             empty.textContent = "No dispute chats right now.";
-            disputesList.appendChild(empty);
+            inboxDisputesList.appendChild(empty);
             return;
           }
           disputes.forEach(function (x) {
             if (!x || typeof x !== "object") return;
             var item = document.createElement("button");
             item.type = "button";
-            item.className = "chat-item" + (openDisputeDealId === x.dealId ? " active" : "");
+            item.className = "direct-item" + (openDisputeDealId === x.dealId ? " active" : "");
+            var av = document.createElement("span");
+            av.className = "avatar";
+            av.textContent = avatarInitial(x.buyer && x.buyer.fullName ? x.buyer.fullName : "B");
+            var body = document.createElement("span");
+            body.className = "c-body";
             var title = document.createElement("div");
             title.className = "c-title";
-            title.textContent = "Deal " + (x.dealId || "") + " — " + (x.dealStatus || "");
+            var pill = document.createElement("span");
+            pill.className = "deal-status st-disputed";
+            pill.textContent = "Dispute";
+            title.appendChild(pill);
+            title.appendChild(document.createTextNode(" " + (x.buyer && x.buyer.fullName ? x.buyer.fullName : "Buyer")));
             var sub = document.createElement("div");
             sub.className = "c-sub";
-            var who = x.buyer && x.buyer.fullName ? x.buyer.fullName : "Buyer";
-            sub.textContent = who + (x.disputeReason ? " — " + x.disputeReason : "") +
+            /* v1.4.19 — TD CODE EVERYWHERE: the deal code travels in
+               the payload now; the hex id is never shown. */
+            var code = (x.dealCode && String(x.dealCode).indexOf("TD-") === 0) ? x.dealCode : null;
+            sub.textContent = (code ? "Deal " + code : "") + (x.disputeReason ? " — " + x.disputeReason : "") +
               (x.lastMessage && x.lastMessage.text ? "  •  Last: " + x.lastMessage.text : "");
-            item.appendChild(title);
-            item.appendChild(sub);
-            item.addEventListener("click", function () { openDisputeChat(x.dealId); });
-            disputesList.appendChild(item);
+            body.appendChild(title); body.appendChild(sub);
+            var right = document.createElement("span");
+            right.className = "c-right";
+            var chev = document.createElement("span");
+            chev.className = "row-chev";
+            chev.textContent = "›";
+            right.appendChild(chev);
+            item.appendChild(av); item.appendChild(body); item.appendChild(right);
+            item.addEventListener("click", function () { openDisputeChat(x); });
+            inboxDisputesList.appendChild(item);
           });
         }
 
-        function openDisputeChat(dealId) {
+        function openDisputeChat(dealOrRow) {
           if (!ownerPin) {
             clearMessages();
             show(errorMsg, "Please enter the Owner PIN first.");
             return;
           }
-          openDisputeDealId = dealId;
-          disputeChatBox.style.display = "block";
-          disputeChatTitle.textContent = "Dispute chat — Deal " + dealId;
+          var row = null;
+          if (dealOrRow && typeof dealOrRow === "object") row = dealOrRow;
+          else row = (cacheDisputes || []).find(function (x) { return x.dealId === dealOrRow; }) || null;
+          if (!row) return;
+          openDisputeDealId = row.dealId;
+          openDispute = row;
+          var code = (row.dealCode && String(row.dealCode).indexOf("TD-") === 0) ? row.dealCode : null;
+          disputeChatTitle.textContent = code ? "Dispute — " + code : "Dispute chat";
+          var buyerName = row.buyer && row.buyer.fullName ? row.buyer.fullName : "Buyer";
+          var sellerName = row.seller && row.seller.fullName ? row.seller.fullName : "Seller";
+          disputeSellerName.textContent = sellerName;
+          var cur = row.currency || "Rs.";
+          var sum = document.createElement("div");
+          sum.className = "summary-card";
+          var nm = document.createElement("div");
+          nm.className = "s-name";
+          nm.textContent = buyerName + (code ? " — " + code : "");
+          var meta = document.createElement("div");
+          meta.className = "s-meta";
+          var parts = [];
+          if (row.price != null) parts.push("Amount: " + fmtAmt(row.price, cur));
+          if (row.fee != null) parts.push("Fee 5%: " + fmtAmt(row.fee, cur));
+          if (row.total != null) parts.push("Total: " + fmtAmt(row.total, cur));
+          parts.push("Status: " + (row.dealStatus || "disputed"));
+          parts.push("Seller: " + sellerName);
+          if (row.disputeReason) parts.push("Problem: " + row.disputeReason);
+          meta.textContent = parts.join("  •  ");
+          sum.appendChild(nm); sum.appendChild(meta);
+          disputeDealSummary.innerHTML = "";
+          disputeDealSummary.appendChild(sum);
           disputeChatResult.className = "deal-result";
           disputeChatResult.textContent = "";
-          postJson("/api/admindisputemessages", { ownerPin: ownerPin, dealId: dealId }).then(function (r) {
+          showView("dispute-chat");
+          postJson("/api/admindisputemessages", { ownerPin: ownerPin, dealId: row.dealId }).then(function (r) {
             if (!r.ok || !r.data || !r.data.ok) {
               disputeMessages.innerHTML = "";
               var m = r.data && (r.data.error || r.data.message);
@@ -2097,9 +2238,8 @@
               disputeChatResult.textContent = m ? String(m) : REACH_ERROR;
               return;
             }
-            disputeChatStatus.textContent = r.data.dealStatus || "";
             renderDisputeMessages(r.data.messages || []);
-            renderDisputes(window._lastDisputes || []);
+            renderInboxSections();
           }).catch(function () {
             disputeChatResult.className = "deal-result show err";
             disputeChatResult.textContent = REACH_ERROR;
@@ -2111,7 +2251,12 @@
           if (!messages.length) {
             var empty = document.createElement("div");
             empty.className = "empty";
-            empty.textContent = "No messages in this dispute chat yet.";
+            var pill = document.createElement("span");
+            pill.className = "new-chat-pill";
+            pill.textContent = "New Chat";
+            empty.appendChild(pill);
+            empty.appendChild(document.createElement("br"));
+            empty.appendChild(document.createTextNode("No messages in this dispute chat yet."));
             disputeMessages.appendChild(empty);
             return;
           }
@@ -2185,26 +2330,15 @@
             disputeChatResult.textContent = REACH_ERROR;
           });
         });
-        disputeSellerSendBtn.addEventListener("click", function () {
-          var text = disputeSellerInput.value.trim();
-          if (!text || !openDisputeDealId) return;
-          disputeSellerSendBtn.disabled = true;
-          postJson("/api/adminsellermessage", { ownerPin: ownerPin, dealId: openDisputeDealId, text: text }).then(function (r) {
-            disputeSellerSendBtn.disabled = false;
-            if (!r.ok || !r.data || !r.data.ok) {
-              disputeChatResult.className = "deal-result show err";
-              var m = r.data && (r.data.error || r.data.message);
-              disputeChatResult.textContent = m ? String(m) : "Message not sent. Please try again.";
-              return;
-            }
-            disputeSellerInput.value = "";
-            disputeChatResult.className = "deal-result show ok";
-            disputeChatResult.textContent = "Message sent to the seller — the seller sees it in the Deal Chat as Admin.";
-          }).catch(function () {
-            disputeSellerSendBtn.disabled = false;
-            disputeChatResult.className = "deal-result show err";
-            disputeChatResult.textContent = REACH_ERROR;
-          });
+        /* v1.4.19 — "Chat with seller" (user order 5 Dec 2026 ~22:56
+           PKT): the old "Send to seller" inline box + its
+           /api/adminsellermessage path + the "Deal chat nahi mili."
+           error are GONE from this screen. The seller is reached
+           through his OWN separate chat screen instead. */
+        disputeSellerChatBtn.addEventListener("click", function () {
+          if (!openDispute) return;
+          var sellerName = openDispute.seller && openDispute.seller.fullName ? openDispute.seller.fullName : "Seller";
+          openSellerChat(openDispute.sellerId, openDispute.dealCode, sellerName);
         });
         disputeReleaseBtn.addEventListener("click", function () { resolveDispute("release"); });
         disputeRefundBtn.addEventListener("click", function () {
@@ -2212,38 +2346,80 @@
           resolveDispute("refund");
         });
 
-        // ---------- Inner screens: Chats / Deals / Listings / Users ----------
-        function renderDirectChats(chats) {
-          directChatsList.innerHTML = "";
-          if (!Array.isArray(chats) || chats.length === 0) {
-            var empty = document.createElement("div");
-            empty.className = "empty";
-            empty.textContent = "No users to chat with yet.";
-            directChatsList.appendChild(empty);
-            return;
-          }
-          chats.forEach(function (x) {
-            if (!x || typeof x !== "object") return;
-            var item = document.createElement("button");
-            item.type = "button";
-            item.className = "direct-item" + (openDirectUserId === x.userId ? " active" : "");
-            var av = document.createElement("span");
-            av.className = "avatar";
-            av.textContent = avatarInitial(x.fullName);
-            var body = document.createElement("span");
-            var title = document.createElement("div");
-            title.className = "c-title";
-            title.textContent = x.fullName || "—";
-            var sub = document.createElement("div");
-            sub.className = "c-sub";
-            sub.textContent = (x.email || "") + (x.lastMessage && x.lastMessage.text ? "  •  " + x.lastMessage.text : "") + (x.blocked ? "  •  Blocked" : "");
-            body.appendChild(title); body.appendChild(sub);
-            item.appendChild(av); item.appendChild(body);
-            item.addEventListener("click", function () { openDirectChat(x.userId); });
-            directChatsList.appendChild(item);
+        /* v1.4.19 — Seller's chat (own separate screen): the admin asks
+           the seller what the problem with the channel was. Uses the
+           direct-chat endpoints (adminsenddirect / admindirectmessages)
+           — the seller sees it in the app as Admin. Header shows the
+           seller name + deal TD- code. */
+        function openSellerChat(sellerId, dealCode, sellerName) {
+          if (!ownerPin) { clearMessages(); show(errorMsg, "Please enter the Owner PIN first."); return; }
+          if (!sellerId) { disputeChatResult.className = "deal-result show err"; disputeChatResult.textContent = "Seller nahi mila."; return; }
+          openSellerUserId = sellerId;
+          openSellerDealCode = dealCode || null;
+          openSellerName = sellerName || "Seller";
+          sellerChatTitle.textContent = "Chat with seller — " + openSellerName;
+          sellerChatSub.textContent = (dealCode ? "Deal " + dealCode + " — " : "") + "Ask the seller what the problem with the channel was.";
+          sellerChatResult.className = "deal-result"; sellerChatResult.textContent = "";
+          showView("seller-chat");
+          postJson("/api/admindirectmessages", { ownerPin: ownerPin, userId: sellerId }).then(function (r) {
+            if (!r.ok || !r.data || !r.data.ok) {
+              sellerMessages.innerHTML = "";
+              var m = r.data && (r.data.error || r.data.message);
+              sellerChatResult.className = "deal-result show err";
+              sellerChatResult.textContent = m ? String(m) : REACH_ERROR;
+              return;
+            }
+            renderSellerMessages(r.data.messages || []);
+          }).catch(function () {
+            sellerChatResult.className = "deal-result show err";
+            sellerChatResult.textContent = REACH_ERROR;
           });
         }
+        function renderSellerMessages(messages) {
+          sellerMessages.innerHTML = "";
+          if (!messages.length) {
+            var empty = document.createElement("div");
+            empty.className = "empty";
+            empty.textContent = "No messages with the seller yet — say Assalam-o-Alaikum.";
+            sellerMessages.appendChild(empty);
+            return;
+          }
+          messages.forEach(function (m) {
+            var div = document.createElement("div");
+            div.className = "chat-msg m-" + (m.senderLabel || "system");
+            var whoEl = document.createElement("span");
+            whoEl.className = "m-who";
+            whoEl.textContent = m.senderLabel === "admin" ? "Admin (you)" : (m.senderName || "Seller");
+            div.appendChild(whoEl);
+            div.appendChild(document.createTextNode(m.text || ""));
+            sellerMessages.appendChild(div);
+          });
+          sellerMessages.scrollTop = sellerMessages.scrollHeight;
+        }
+        sellerSendBtn.addEventListener("click", function () {
+          var text = sellerReplyInput.value.trim();
+          if (!text || !openSellerUserId) return;
+          sellerSendBtn.disabled = true;
+          postJson("/api/adminsenddirect", { ownerPin: ownerPin, userId: openSellerUserId, text: text }).then(function (r) {
+            sellerSendBtn.disabled = false;
+            if (!r.ok || !r.data || !r.data.ok) {
+              sellerChatResult.className = "deal-result show err";
+              var m = r.data && (r.data.error || r.data.message);
+              sellerChatResult.textContent = m ? String(m) : "Message not sent. Please try again.";
+              return;
+            }
+            sellerReplyInput.value = "";
+            openSellerChat(openSellerUserId, openSellerDealCode, openSellerName);
+            loadPanel(false);
+          }).catch(function () {
+            sellerSendBtn.disabled = false;
+            sellerChatResult.className = "deal-result show err";
+            sellerChatResult.textContent = REACH_ERROR;
+          });
+        });
+        sellerReplyInput.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); sellerSendBtn.click(); } });
 
+        // ---------- Inner screens: Deals / Listings / Users ----------
         function renderDirectMessages(messages) {
           directMessages.innerHTML = "";
           if (!messages.length) {
@@ -2270,9 +2446,13 @@
           if (!ownerPin) { clearMessages(); show(errorMsg, "Please enter the Owner PIN first."); return; }
           openDirectUserId = userId;
           var u = cacheUsers.find(function (x) { return x.id === userId; });
-          directChatBox.classList.add("open");
-          directChatTitle.textContent = (u ? u.fullName : userId);
+          /* v1.4.19 — name fallback: the direct-chat list itself carries
+             the name (admindirectchats), so a user not in the adminlist
+             cache still shows their name, not their id. */
+          var c = !u && cacheDirectChats.find(function (x) { return x.userId === userId; });
+          directChatTitle.textContent = (u ? u.fullName : (c ? c.fullName : userId));
           directChatResult.className = "deal-result"; directChatResult.textContent = "";
+          showView("direct-chat");
           postJson("/api/admindirectmessages", { ownerPin: ownerPin, userId: userId }).then(function (r) {
             if (!r.ok || !r.data || !r.data.ok) {
               directChatResult.className = "deal-result show err";
@@ -2281,18 +2461,13 @@
               return;
             }
             renderDirectMessages(r.data.messages || []);
-            renderDirectChats(cacheDirectChats);
+            renderInboxSections();
           }).catch(function () {
             directChatResult.className = "deal-result show err";
             directChatResult.textContent = REACH_ERROR;
           });
         }
 
-        document.getElementById("directChatBackBtn").addEventListener("click", function () { closeDirectChat(); });
-        document.getElementById("directChatMenuBtn").addEventListener("click", function () {
-          directChatResult.className = "deal-result show ok";
-          directChatResult.textContent = "Direct chat with " + directChatTitle.textContent + " — your messages appear to the user as Admin.";
-        });
         directReplyInput.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); directSendBtn.click(); } });
 
         directSendBtn.addEventListener("click", function () {
@@ -2378,7 +2553,7 @@
             acts.className = "u-actions";
             var btnChat = document.createElement("button");
             btnChat.type = "button"; btnChat.className = "btn-confirm"; btnChat.textContent = "Chat";
-            btnChat.addEventListener("click", function () { showView("chats"); openDirectChat(u.id); });
+            btnChat.addEventListener("click", function () { openDirectChat(u.id); });
             var btnBlock = document.createElement("button");
             btnBlock.type = "button";
             btnBlock.className = u.blocked ? "btn-unblock" : "btn-block";
@@ -2415,7 +2590,7 @@
           actions.className = "deal-actions";
           var btnChat = document.createElement("button");
           btnChat.type = "button"; btnChat.className = "btn-confirm"; btnChat.textContent = "Chat with user";
-          btnChat.addEventListener("click", function () { showView("chats"); openDirectChat(userId); });
+          btnChat.addEventListener("click", function () { openDirectChat(userId); });
           var btnBlock = document.createElement("button");
           btnBlock.type = "button";
           btnBlock.className = u.blocked ? "btn-unblock" : "btn-block";
@@ -2514,7 +2689,6 @@
           _pollTimer = setInterval(function () {
             pollProblems();
             refreshLists();
-            if (currentView() === "chats" && !openInboxDealId) loadInboxThreads();
             if (currentView() === "support" && !openSupportRequestId) loadSupport();
             if (currentView() === "support") renderReports();
           }, 10000);
@@ -2683,277 +2857,6 @@
         });
         supportBackBtn.addEventListener("click", closeSupportThread);
 
-        /* ---------- v1.4.9 Inbox: approval threads ---------- */
-        function inboxMetaParts(d) {
-          var parts = [];
-          if (d.price != null) parts.push("Amount: " + fmtAmt(d.price, curOf(d)));
-          if (d.fee != null) parts.push("Fee (5%): " + fmtAmt(d.fee, curOf(d)));
-          if (d.total != null) parts.push("Total: " + fmtAmt(d.total, curOf(d)));
-          var buyer = pickText(d, ["buyerName", "buyer", "buyerEmail"]);
-          if (buyer) parts.push("Buyer: " + buyer);
-          var seller = pickText(d, ["sellerName", "seller", "sellerEmail"]);
-          if (seller) parts.push("Seller: " + seller);
-          if (d.paymentMethod) parts.push("Paid via: " + d.paymentMethod);
-          if (d.paymentRef) parts.push("Txn ID: " + d.paymentRef);
-          if (d.paymentSender && (d.paymentSender.name || d.paymentSender.account)) parts.push("Sender: " + (d.paymentSender.name || "—") + " (" + (d.paymentSender.account || d.paymentSender.mobile || "—") + ")");
-          return parts;
-        }
-        function loadInboxThreads() {
-          if (!ownerPin) return Promise.resolve();
-          return postJson("/api/admindealthreads", { ownerPin: ownerPin }).then(function (r) {
-            if (r.ok && r.data && r.data.ok && Array.isArray(r.data.threads)) {
-              cacheInboxThreads = r.data.threads;
-              renderInboxThreads(cacheInboxThreads);
-            }
-          }).catch(function () {});
-        }
-        function inboxPillClass(st) {
-          if (st === "pending-approval") return "amber";
-          if (st === "admin-approved" || st === "buyer-confirmed" || st === "done") return "green";
-          if (st === "cancel-requested" || st === "channel-returned") return "purple";
-          if (st === "cancelled" || st === "refunded" || st === "expired") return "red";
-          return "grey";
-        }
-        function renderInboxThreads(threads) {
-          var host = document.getElementById("inboxList");
-          if (!host) return;
-          host.innerHTML = "";
-          if (!Array.isArray(threads) || threads.length === 0) {
-            var empty = document.createElement("div");
-            empty.className = "empty";
-            empty.textContent = "Koi payment thread nahi — abhi tak kisi buyer ne payment report nahi ki.";
-            host.appendChild(empty);
-            return;
-          }
-          /* v1.4.17 — CHAT LIST ORDER (user order 5 Dec 2026 ~21:29 PKT):
-             completed deals go to the BOTTOM of the list; active / new
-             deals stay on top. Within each group, newest first. Same
-             rule as the app My Chats list. */
-          var sorted = (Array.isArray(threads) ? threads : []).slice().sort(function (a, b) {
-            var ac = (a && a.status === "done") ? 1 : 0;
-            var bc = (b && b.status === "done") ? 1 : 0;
-            if (ac !== bc) return ac - bc;
-            var at = (a && (a.updatedAt || a.createdAt)) || 0;
-            var bt = (b && (b.updatedAt || b.createdAt)) || 0;
-            return bt - at;
-          });
-          sorted.forEach(function (d) {
-            var row = document.createElement("div");
-            row.className = "inbox-row";
-            var av = document.createElement("div");
-            av.className = "inbox-avatar";
-            var buyer = pickText(d, ["buyerName", "buyer", "buyerEmail"]);
-            av.textContent = avatarInitial(buyer);
-            row.appendChild(av);
-            var main = document.createElement("div");
-            main.className = "inbox-main";
-            var nm = document.createElement("div");
-            nm.className = "inbox-name";
-            nm.textContent = buyer || "—";
-            main.appendChild(nm);
-            var sub = document.createElement("div");
-            sub.className = "inbox-sub";
-            var parts = [];
-            var code = pickText(d, ["dealCode"]) || dealIdOf(d);
-            if (code) parts.push(code);
-            if (d.price != null) parts.push(fmtAmt(d.price, curOf(d)));
-            sub.textContent = parts.join("  •  ");
-            main.appendChild(sub);
-            if (d.lastMessage) {
-              var last = document.createElement("div");
-              last.className = "inbox-last";
-              var who = d.lastMessage.senderLabel === "admin" ? "You" : (d.lastMessage.senderName || d.lastMessage.senderLabel || "");
-              last.textContent = (who ? who + ": " : "") + (d.lastMessage.text || "");
-              main.appendChild(last);
-            }
-            if (d.paymentSenderMismatch) {
-              var warn = document.createElement("div");
-              warn.className = "mismatch-warn";
-              warn.textContent = "⚠ SENDER MISMATCH — payment buyer ke apne account se nahi aayi.";
-              main.appendChild(warn);
-            }
-            row.appendChild(main);
-            var pill = document.createElement("span");
-            pill.className = "pill " + inboxPillClass(d.status);
-            pill.textContent = dealStatusLabel(d.status);
-            row.appendChild(pill);
-            row.addEventListener("click", function () { openInboxThread(dealIdOf(d)); });
-            host.appendChild(row);
-          });
-        }
-
-        function openInboxThread(dealId) {
-          if (!dealId) return;
-          openInboxDealId = dealId;
-          document.getElementById("inboxList").style.display = "none";
-          var box = document.getElementById("inboxThreadBox");
-          box.style.display = "block";
-          document.getElementById("inboxThreadTitle").textContent = "Deal " + dealId;
-          document.getElementById("inboxThreadMessages").innerHTML = "";
-          document.getElementById("inboxThreadSummary").innerHTML = "";
-          document.getElementById("inboxThreadActions").innerHTML = "";
-          postJson("/api/admindealthread", { ownerPin: ownerPin, dealId: dealId }).then(function (r) {
-            if (!r.ok || !r.data || !r.data.ok) {
-              document.getElementById("inboxThreadResult").className = "deal-result show err";
-              document.getElementById("inboxThreadResult").textContent = (r.data && r.data.error) || REACH_ERROR;
-              return;
-            }
-            var d = r.data.deal;
-            document.getElementById("inboxThreadStatus").textContent = d.status || "";
-            var sum = document.getElementById("inboxThreadSummary");
-            var meta = document.createElement("p");
-            meta.className = "deal-meta";
-            meta.textContent = inboxMetaParts(d).join("  •  ");
-            sum.appendChild(meta);
-            if (d.paymentSenderMismatch) {
-              var warn = document.createElement("div");
-              warn.className = "mismatch-warn";
-              warn.textContent = "⚠ SENDER MISMATCH — payment buyer ke apne account se nahi aayi. Approve mat karein. Return to Sender dabayein.";
-              sum.appendChild(warn);
-            }
-            if (d.paymentProof && d.paymentProof.dataUrl) {
-              var shot = document.createElement("div");
-              shot.className = "approval-shot";
-              var b = document.createElement("b"); b.textContent = "Submitted Payment Screenshot:"; shot.appendChild(b);
-              var img = document.createElement("img"); img.src = d.paymentProof.dataUrl; img.alt = "Payment screenshot"; shot.appendChild(img);
-              sum.appendChild(shot);
-            }
-            var msgsHost = document.getElementById("inboxThreadMessages");
-            msgsHost.innerHTML = "";
-            (r.data.messages || []).forEach(function (m) {
-              var div = document.createElement("div");
-              div.className = "imsg " + (m.senderLabel || "user");
-              var who = document.createElement("span");
-              who.className = "imsg-who";
-              who.textContent = m.senderLabel === "admin" ? "Admin (Mister Ibrahim)" : (m.senderName || m.senderLabel || "");
-              div.appendChild(who);
-              var tx = document.createElement("span");
-              tx.textContent = m.text || "";
-              div.appendChild(tx);
-              msgsHost.appendChild(div);
-            });
-            msgsHost.scrollTop = msgsHost.scrollHeight;
-            // Approve / Reject / Return — same actions as the overview card.
-            var acts = document.getElementById("inboxThreadActions");
-            acts.innerHTML = "";
-            if (d.status === "pending-approval") {
-              var result = document.getElementById("inboxThreadResult");
-              var bA = document.createElement("button"); bA.type = "button"; bA.className = "btn-approve"; bA.textContent = "✓ Approve — Payment mil gaya";
-              var bR = document.createElement("button"); bR.type = "button"; bR.className = "btn-reject"; bR.textContent = "Reject";
-              var bT = document.createElement("button"); bT.type = "button"; bT.className = "btn-return"; bT.textContent = "✕ Reject / Return to Sender";
-              bA.addEventListener("click", function () { runApprovalAction(d, "approve", result, [bA, bR, bT]); });
-              bR.addEventListener("click", function () { openRejectReason(d, "reject", result, [bA, bR, bT]); });
-              bT.addEventListener("click", function () { openRejectReason(d, "return", result, [bA, bR, bT]); });
-              acts.appendChild(bA); acts.appendChild(bR); acts.appendChild(bT);
-            } else if (d.status === "admin-approved" || d.status === "buyer-confirmed") {
-              /* v1.4.18 — re-entry path: the release system also lives in
-                 the deal thread (Chats), so a deal approved earlier can
-                 still be released after the buyer confirms, even if the
-                 admin closed the Approval detail. Same gate as the
-                 detail: Release stays disabled until buyer-confirmed. */
-              var resultRel = document.getElementById("inboxThreadResult");
-              var acct = document.createElement("div");
-              acct.className = "release-acct";
-              var line = sellerPayLine(d);
-              acct.textContent = line ? "💰 " + line : "⚠ Seller ki payment details nahi mili — Release se pehle seller se details lein.";
-              acts.appendChild(acct);
-              var bRel = document.createElement("button");
-              bRel.type = "button"; bRel.className = "btn-release-big"; bRel.textContent = "Release to seller";
-              if (d.status !== "buyer-confirmed") {
-                bRel.disabled = true;
-                var waitRel = document.createElement("p");
-                waitRel.className = "section-note";
-                waitRel.textContent = "⏳ Waiting for buyer confirmation — buyer Confirm karega to Release active ho jayega.";
-                acts.appendChild(waitRel);
-              }
-              bRel.addEventListener("click", function () {
-                bRel.disabled = true;
-                postJson("/api/adminrelease", { ownerPin: ownerPin, dealId: dealIdOf(d) }).then(function (r) {
-                  bRel.disabled = false;
-                  if (r.ok && r.data && r.data.ok) {
-                    resultRel.className = "deal-result show ok";
-                    resultRel.textContent = "Payment released to seller — deal Done.";
-                    openInboxThread(openInboxDealId);
-                  } else {
-                    resultRel.className = "deal-result show err";
-                    resultRel.textContent = (r.data && (r.data.error || r.data.message)) || "Release nahi hua — dobara try karein.";
-                  }
-                }).catch(function () {
-                  bRel.disabled = false;
-                  resultRel.className = "deal-result show err";
-                  resultRel.textContent = REACH_ERROR;
-                });
-              });
-              acts.appendChild(bRel);
-            } else if (d.status === "cancel-requested" || d.status === "channel-returned") {
-              /* v1.4.18 — re-entry path for the refund flow: same gate as
-                 the detail — Refund only after the seller confirmed in
-                 the deal chat that the channel/item was taken back. */
-              var resultRef = document.getElementById("inboxThreadResult");
-              if (d.status === "channel-returned") {
-                var bRef = document.createElement("button");
-                bRef.type = "button"; bRef.className = "btn-refund-big"; bRef.textContent = "Refund to buyer";
-                bRef.addEventListener("click", function () {
-                  bRef.disabled = true;
-                  postJson("/api/adminrefund", { ownerPin: ownerPin, dealId: dealIdOf(d) }).then(function (r) {
-                    bRef.disabled = false;
-                    if (r.ok && r.data && r.data.ok) {
-                      resultRef.className = "deal-result show ok";
-                      resultRef.textContent = "Refund ho gaya — deal Cancelled (refunded to buyer).";
-                      openInboxThread(openInboxDealId);
-                    } else {
-                      resultRef.className = "deal-result show err";
-                      resultRef.textContent = (r.data && (r.data.error || r.data.message)) || "Refund nahi hua — dobara try karein.";
-                    }
-                  }).catch(function () {
-                    bRef.disabled = false;
-                    resultRef.className = "deal-result show err";
-                    resultRef.textContent = REACH_ERROR;
-                  });
-                });
-                acts.appendChild(bRef);
-              } else {
-                var waitRef = document.createElement("p");
-                waitRef.className = "section-note";
-                waitRef.textContent = "Buyer ne Cancel kiya — Refund button sirf tab dikhega jab seller chat mein confirm kare ke channel wapas le liya.";
-                acts.appendChild(waitRef);
-              }
-            }
-          }).catch(function () {
-            document.getElementById("inboxThreadResult").className = "deal-result show err";
-            document.getElementById("inboxThreadResult").textContent = REACH_ERROR;
-          });
-        }
-        function closeInboxThread() {
-          openInboxDealId = null;
-          document.getElementById("inboxThreadBox").style.display = "none";
-          document.getElementById("inboxList").style.display = "block";
-          renderInboxThreads(cacheInboxThreads);
-        }
-        document.getElementById("inboxBackBtn").addEventListener("click", closeInboxThread);
-        document.getElementById("inboxSendBtn").addEventListener("click", function () {
-          var input = document.getElementById("inboxReplyInput");
-          var text = (input.value || "").trim();
-          var result = document.getElementById("inboxThreadResult");
-          if (!text || !openInboxDealId) return;
-          result.className = "deal-result show";
-          result.textContent = "Sending…";
-          postJson("/api/adminsenddealmessage", { ownerPin: ownerPin, dealId: openInboxDealId, text: text }).then(function (r) {
-            if (!r.ok || !r.data || !r.data.ok) {
-              result.className = "deal-result show err";
-              result.textContent = (r.data && r.data.error) || REACH_ERROR;
-              return;
-            }
-            input.value = "";
-            result.className = "deal-result show ok";
-            result.textContent = "Message bhej diya gaya.";
-            openInboxThread(openInboxDealId);
-          }).catch(function () {
-            result.className = "deal-result show err";
-            result.textContent = REACH_ERROR;
-          });
-        });
-
         function loadPanel(showLoadingNote) {
           clearMessages();
           if (showLoadingNote) show(infoMsg, "Connecting to the server…");
@@ -2978,8 +2881,7 @@
                 postJson("/api/adminapprovals", { ownerPin: ownerPin }),
                 postJson("/api/admindisputes", { ownerPin: ownerPin }),
                 postJson("/api/admindirectchats", { ownerPin: ownerPin }),
-                postJson("/api/adminproblems", { ownerPin: ownerPin }),
-                postJson("/api/admindealthreads", { ownerPin: ownerPin })
+                postJson("/api/adminproblems", { ownerPin: ownerPin })
               ]);
             })
             .then(function (results) {
@@ -2990,12 +2892,10 @@
               var disputesRes = results[3];
               var directRes = results[4];
               var problemsRes = results[5];
-              var threadsRes = results[6];
 
               if (stats.status === 404 || list.status === 404) {
                 showUnreachable();
                 renderApprovals(null);
-                renderDisputes(null);
                 renderDeals(null, dealsViewList);
                 return;
               }
@@ -3004,7 +2904,6 @@
                 dashboard.classList.remove("show");
                 document.body.classList.remove("pin-done");
                 renderApprovals(null);
-                renderDisputes(null);
                 renderDeals(null, dealsViewList);
                 return;
               }
@@ -3021,7 +2920,6 @@
                 dashboard.classList.remove("show");
                 document.body.classList.remove("pin-done");
                 renderApprovals(null);
-                renderDisputes(null);
                 renderDeals(null, dealsViewList);
                 return;
               }
@@ -3050,14 +2948,14 @@
                 var disputes = null;
                 if (disputesRes && disputesRes.ok && disputesRes.data && Array.isArray(disputesRes.data.disputes)) disputes = disputesRes.data.disputes;
                 else if (list.data && Array.isArray(list.data.disputes)) disputes = list.data.disputes;
+                cacheDisputes = disputes || [];
                 window._lastDisputes = disputes;
-                renderDisputes(disputes);
                 // Inner screens (Users / Approval / Chats / Deals)
                 cacheUsers = users || [];
                 cacheDeals = deals || [];
                 cacheDealsByUser = (list.data && Array.isArray(list.data.dealsByUser)) ? list.data.dealsByUser : [];
                 cacheDirectChats = (directRes && directRes.ok && directRes.data && Array.isArray(directRes.data.chats)) ? directRes.data.chats : [];
-                renderDirectChats(cacheDirectChats);
+                renderInboxSections();
                 renderUsersView(cacheUsers);
                 renderDeals(cacheDeals, dealsViewList);
                 refreshApprovalLists();
@@ -3070,17 +2968,14 @@
                   setProblems(null, true);
                 }
                 updateApprovalCount();
-                var threads = (threadsRes && threadsRes.ok && threadsRes.data && Array.isArray(threadsRes.data.threads)) ? threadsRes.data.threads : [];
-                cacheInboxThreads = threads;
-                renderInboxThreads(threads);
-                if (openInboxDealId) openInboxThread(openInboxDealId);
                 startProblemPolling();
-                if (openDirectUserId) openDirectChat(openDirectUserId);
+                if (openDisputeDealId) openDisputeChat(openDisputeDealId);
+                else if (openDirectUserId) openDirectChat(openDirectUserId);
+                else if (openSellerUserId) openSellerChat(openSellerUserId, openSellerDealCode, openSellerName);
               } else {
                 var m = list.data && (list.data.error || list.data.message);
                 show(errorMsg, m ? String(m) : REACH_ERROR);
                 renderApprovals(null);
-                renderDisputes(null);
                 renderDeals(null, dealsViewList);
               }
             })
