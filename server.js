@@ -42,6 +42,8 @@ function loadDb() {
     chats: arr(raw.chats),
     messages: arr(raw.messages),
     deals: arr(raw.deals),
+    directChats: arr(raw.directChats),
+    directMessages: arr(raw.directMessages),
     otps: arr(raw.otps),
     sessions: (raw.sessions && typeof raw.sessions === 'object' && !Array.isArray(raw.sessions)) ? raw.sessions : {},
     settings: { ...DEFAULT_SETTINGS, ...(raw.settings && typeof raw.settings === 'object' ? raw.settings : {}) },
@@ -70,7 +72,36 @@ function pubUserForChat(p) { const u = pubUser(p); return u; }
 // user account, so these endpoints are guarded by OWNER_PIN alone. They never
 // return passwordHash, salt, or mobile numbers.
 function ownerOk(b) { return Boolean(OWNER_PIN) && b && b.ownerPin === OWNER_PIN; }
+// Blocked users: login already rejects them, but every mutating endpoint
+// also refuses a blocked account (in case a session token predates the block).
+function blockedCheck(me) { return me && me.blocked ? { ok: false, error: 'Ye account block hai. Trusted Deal se rabta karein.' } : null; }
 function adminUser(p) { return { id: p.id, fullName: p.fullName, email: p.email, emailVerified: p.emailVerified, blocked: p.blocked, createdAt: p.createdAt }; }
+// CONFIRMED-USERS-ONLY RULE (Mister Ibrahim, 5 Dec 2026): the Admin Panel
+// counts/lists ONLY users who signed up AND verified via email OTP. Demo /
+// sample names are never shown; an unverified account appears nowhere in
+// the panel (not in Chats, Users, Deals-per-person, or the Users count).
+function verifiedUsers() { return db.users.filter(u => u.emailVerified); }
+// Per-user deal summary for the Admin Panel Deals view.
+function dealsByUser() {
+  return verifiedUsers().map(u => {
+    const mine = db.deals.filter(d => d.buyerId === u.id || d.sellerId === u.id);
+    const asBuyer = mine.filter(d => d.buyerId === u.id);
+    const asSeller = mine.filter(d => d.sellerId === u.id);
+    return { userId: u.id, fullName: u.fullName, email: u.email, blocked: u.blocked,
+      totalDeals: mine.length, asBuyer: asBuyer.length, asSeller: asSeller.length,
+      totalAmount: mine.reduce((s, d) => s + (d.price || 0), 0),
+      done: mine.filter(d => d.status === 'done').length,
+      refunded: mine.filter(d => d.status === 'refunded').length,
+      disputed: mine.filter(d => d.status === 'disputed').length,
+      inProgress: mine.filter(d => ['negotiating', 'pending-approval', 'admin-approved', 'checking-7-day'].includes(d.status)).length };
+  });
+}
+// Direct admin<->user chat message as the panel/app sees it.
+function directMessagePublic(m) {
+  const u = db.users.find(x => x.id === m.userId);
+  return { ...m, senderLabel: m.senderId === 'admin' ? 'admin' : 'user',
+    senderName: m.senderId === 'admin' ? 'Admin (Mister Ibrahim)' : (u ? u.fullName : null) };
+}
 function adminDeal(d) {
   const buyer = db.users.find(u => u.id === d.buyerId);
   const seller = db.users.find(u => u.id === d.sellerId);
@@ -198,7 +229,7 @@ const routes = {
 
   // ---------- listings (Home) ----------
   'POST /api/createlisting': (b) => {
-    const me = auth(null, b); if (!me) return { ok: false, error: 'Login karein.' };
+    const me = auth(null, b); if (!me) return { ok: false, error: 'Login karein.' }; const bc = blockedCheck(me); if (bc) return bc;
     if (!me.emailVerified) return { ok: false, error: 'Pehle apna email verify karein.' };
     const l = { id: uid(), sellerId: me.id, platform: b.platform || 'youtube',
       channelName: String(b.channelName || '').trim(), subscribers: +b.subscribers || 0,
@@ -211,7 +242,7 @@ const routes = {
 
   // ---------- chats: phone -> server -> other phone; no numbers shown ----------
   'POST /api/startchat': (b) => {
-    const me = auth(null, b); if (!me) return { ok: false, error: 'Login karein.' };
+    const me = auth(null, b); if (!me) return { ok: false, error: 'Login karein.' }; const bc = blockedCheck(me); if (bc) return bc;
     const l = db.listings.find(x => x.id === b.listingId); if (!l) return { ok: false, error: 'Listing nahi mili.' };
     if (l.sellerId === me.id) return { ok: false, error: 'Apni listing par chat nahi.' };
     let c = db.chats.find(x => x.listingId === l.id && x.buyerId === me.id);
@@ -219,25 +250,27 @@ const routes = {
     return { ok: true, chat: c };
   },
   'GET /api/listchats': (b) => {
-    const me = auth(null, b); if (!me) return { ok: false, error: 'Login karein.' };
+    const me = auth(null, b); if (!me) return { ok: false, error: 'Login karein.' }; const bc = blockedCheck(me); if (bc) return bc;
     const mine = db.chats.filter(c => c.buyerId === me.id || c.sellerId === me.id);
     return { ok: true, chats: mine.map(c => ({ ...c, other: pubUser(db.users.find(u => u.id === (c.buyerId === me.id ? c.sellerId : c.buyerId))),
       listing: db.listings.find(l => l.id === c.listingId) || null,
       lastMessage: db.messages.filter(m => m.chatId === c.id).slice(-1)[0] || null })) };
   },
   'POST /api/sendmessage': (b) => {
-    const me = auth(null, b); if (!me) return { ok: false, error: 'Login karein.' };
+    const me = auth(null, b); if (!me) return { ok: false, error: 'Login karein.' }; const bc = blockedCheck(me); if (bc) return bc;
     const c = db.chats.find(x => x.id === b.chatId); if (!c) return { ok: false, error: 'Chat nahi mili.' };
     if (c.buyerId !== me.id && c.sellerId !== me.id) return { ok: false, error: 'Ye chat aap ki nahi hai.' };
     const text = String(b.text || '').trim(); if (!text) return { ok: false, error: 'Message khali hai.' };
     const m = { id: uid(), chatId: c.id, senderId: me.id, text, type: b.type || 'text', createdAt: now() };
-    db.messages.push(m); saveDb(); return { ok: true, message: m };
+    db.messages.push(m); saveDb(); return { ok: true, message: disputeMessagePublic(m) };
   },
   'GET /api/listmessages': (b, q) => {
-    const me = auth(null, b); if (!me) return { ok: false, error: 'Login karein.' };
+    const me = auth(null, b); if (!me) return { ok: false, error: 'Login karein.' }; const bc = blockedCheck(me); if (bc) return bc;
     const c = db.chats.find(x => x.id === q.chatId); if (!c) return { ok: false, error: 'Chat nahi mili.' };
     if (c.buyerId !== me.id && c.sellerId !== me.id) return { ok: false, error: 'Ye chat aap ki nahi hai.' };
-    return { ok: true, messages: db.messages.filter(m => m.chatId === c.id) };
+    // Labelled so the app can show admin messages as "Admin (Mister Ibrahim)"
+    // — the user must always see it is the Admin, not another user.
+    return { ok: true, messages: db.messages.filter(m => m.chatId === c.id).map(disputeMessagePublic) };
   },
 
   // ---------- deals: escrow with admin payment approval ----------
@@ -247,7 +280,7 @@ const routes = {
   // 1 hour – 30 days (stored as dealDurationHours; the check clock only
   // starts when the admin approves the payment).
   'POST /api/createdeal': (b) => {
-    const me = auth(null, b); if (!me) return { ok: false, error: 'Login karein.' };
+    const me = auth(null, b); if (!me) return { ok: false, error: 'Login karein.' }; const bc = blockedCheck(me); if (bc) return bc;
     const c = db.chats.find(x => x.id === b.chatId); if (!c) return { ok: false, error: 'Chat nahi mili.' };
     if (c.buyerId !== me.id && c.sellerId !== me.id) return { ok: false, error: 'Ye chat aap ki nahi hai.' };
     const l = db.listings.find(x => x.id === c.listingId);
@@ -268,7 +301,7 @@ const routes = {
     saveDb(); return { ok: true, deal: dealPublic(d) };
   },
   'GET /api/getdeal': (b, q) => {
-    const me = auth(null, b); if (!me) return { ok: false, error: 'Login karein.' };
+    const me = auth(null, b); if (!me) return { ok: false, error: 'Login karein.' }; const bc = blockedCheck(me); if (bc) return bc;
     const d = getDeal(q.dealId); if (!d) return { ok: false, error: 'Deal nahi mili.' };
     if (d.buyerId !== me.id && d.sellerId !== me.id) return { ok: false, error: 'Ye deal aap ki nahi hai.' };
     maybeAutoRelease(d); return { ok: true, deal: dealPublic(d) };
@@ -277,7 +310,7 @@ const routes = {
   // Buyer paid manually (Easypaisa/JazzCash/bank to Mister Ibrahim) and says
   // so: deal stays Pending and an approval request appears in the Owner Panel.
   'POST /api/reportpayment': (b) => {
-    const me = auth(null, b); if (!me) return { ok: false, error: 'Login karein.' };
+    const me = auth(null, b); if (!me) return { ok: false, error: 'Login karein.' }; const bc = blockedCheck(me); if (bc) return bc;
     const d = getDeal(b.dealId); if (!d) return { ok: false, error: 'Deal nahi mili.' };
     if (d.buyerId !== me.id) return { ok: false, error: 'Sirf buyer payment report kar sakta hai.' };
     if (d.status !== 'negotiating') return { ok: false, error: 'Deal is stage par nahi hai.' };
@@ -325,7 +358,7 @@ const routes = {
   // releases immediately (no waiting for the full duration). Works for the
   // new admin-approved state and the legacy checking-7-day state.
   'POST /api/markdone': (b) => {
-    const me = auth(null, b); if (!me) return { ok: false, error: 'Login karein.' };
+    const me = auth(null, b); if (!me) return { ok: false, error: 'Login karein.' }; const bc = blockedCheck(me); if (bc) return bc;
     const d = getDeal(b.dealId); if (!d) return { ok: false, error: 'Deal nahi mili.' };
     if (d.buyerId !== me.id) return { ok: false, error: 'Sirf buyer Done daba sakta hai.' };
     if (!['admin-approved', 'checking-7-day'].includes(d.status)) return { ok: false, error: 'Deal check stage par nahi hai.' };
@@ -340,7 +373,7 @@ const routes = {
   // decides release vs refund. Works from the new admin-approved state and
   // the legacy checking-7-day state.
   'POST /api/opendispute': (b) => {
-    const me = auth(null, b); if (!me) return { ok: false, error: 'Login karein.' };
+    const me = auth(null, b); if (!me) return { ok: false, error: 'Login karein.' }; const bc = blockedCheck(me); if (bc) return bc;
     const d = getDeal(b.dealId); if (!d) return { ok: false, error: 'Deal nahi mili.' };
     if (d.buyerId !== me.id) return { ok: false, error: 'Sirf buyer dispute khol sakta hai.' };
     if (!['admin-approved', 'checking-7-day'].includes(d.status)) return { ok: false, error: 'Dispute sirf check stage ke andar khul sakta hai.' };
@@ -354,7 +387,7 @@ const routes = {
   },
   // Buyer/seller read the dispute chat (their own deal only).
   'GET /api/disputemessages': (b, q) => {
-    const me = auth(null, b); if (!me) return { ok: false, error: 'Login karein.' };
+    const me = auth(null, b); if (!me) return { ok: false, error: 'Login karein.' }; const bc = blockedCheck(me); if (bc) return bc;
     const d = getDeal(q.dealId); if (!d) return { ok: false, error: 'Deal nahi mili.' };
     if (d.buyerId !== me.id && d.sellerId !== me.id) return { ok: false, error: 'Ye deal aap ki nahi hai.' };
     if (!d.disputeChatId) return { ok: false, error: 'Is deal ki dispute chat nahi hai.' };
@@ -364,7 +397,7 @@ const routes = {
   // the dispute chat. Attachment itself is a file reference the app sends
   // (name/kind); the server only stores the reference, never the file.
   'POST /api/disputemessage': (b) => {
-    const me = auth(null, b); if (!me) return { ok: false, error: 'Login karein.' };
+    const me = auth(null, b); if (!me) return { ok: false, error: 'Login karein.' }; const bc = blockedCheck(me); if (bc) return bc;
     const d = getDeal(b.dealId); if (!d) return { ok: false, error: 'Deal nahi mili.' };
     if (d.buyerId !== me.id && d.sellerId !== me.id) return { ok: false, error: 'Ye deal aap ki nahi hai.' };
     if (!d.disputeChatId) return { ok: false, error: 'Is deal ki dispute chat nahi hai.' };
@@ -438,14 +471,69 @@ const routes = {
     return { ok: true, approvals: db.deals.filter(d => d.status === 'pending-approval').map(adminDeal) };
   },
 
+  // ---------- direct admin<->user chats (Admin Panel inner "Chats" screen) ----------
+  // One direct thread per user; the admin sees the user as Admin in the app.
+  'POST /api/admindirectchats': (b) => {
+    if (!ownerOk(b)) return { ok: false, error: 'Owner PIN ghalat hai.' };
+    return { ok: true, chats: verifiedUsers().map(u => {
+      const msgs = db.directMessages.filter(m => m.userId === u.id);
+      return { userId: u.id, fullName: u.fullName, email: u.email, blocked: u.blocked,
+        messagesCount: msgs.length, lastMessage: msgs.slice(-1)[0] ? directMessagePublic(msgs.slice(-1)[0]) : null };
+    }) };
+  },
+  'POST /api/admindirectmessages': (b) => {
+    if (!ownerOk(b)) return { ok: false, error: 'Owner PIN ghalat hai.' };
+    const u = db.users.find(x => x.id === b.userId); if (!u) return { ok: false, error: 'User nahi mila.' };
+    return { ok: true, user: adminUser(u), messages: db.directMessages.filter(m => m.userId === u.id).map(directMessagePublic) };
+  },
+  'POST /api/adminsenddirect': (b) => {
+    if (!ownerOk(b)) return { ok: false, error: 'Owner PIN ghalat hai.' };
+    const u = db.users.find(x => x.id === b.userId); if (!u) return { ok: false, error: 'User nahi mila.' };
+    const text = String(b.text || '').trim(); if (!text) return { ok: false, error: 'Message khali hai.' };
+    const m = { id: uid(), userId: u.id, senderId: 'admin', text, type: 'text', createdAt: now() };
+    db.directMessages.push(m); saveDb(); return { ok: true, message: directMessagePublic(m) };
+  },
+  // User side of the direct admin chat (app): read + send, seen as Admin.
+  'GET /api/directmessages': (b) => {
+    const me = auth(null, b); if (!me) return { ok: false, error: 'Login karein.' };
+    return { ok: true, messages: db.directMessages.filter(m => m.userId === me.id).map(directMessagePublic) };
+  },
+  'POST /api/senddirectmessage': (b) => {
+    const me = auth(null, b); if (!me) return { ok: false, error: 'Login karein.' };
+    const bc = blockedCheck(me); if (bc) return bc;
+    const text = String(b.text || '').trim(); if (!text) return { ok: false, error: 'Message khali hai.' };
+    const m = { id: uid(), userId: me.id, senderId: me.id, text, type: 'text', createdAt: now() };
+    db.directMessages.push(m); saveDb(); return { ok: true, message: directMessagePublic(m) };
+  },
+  // ---------- block / unblock a user (Admin Panel inner "Users" screen) ----------
+  // Blocked user cannot log in, create deals/listings, or send messages.
+  'POST /api/adminblockuser': (b) => {
+    if (!ownerOk(b)) return { ok: false, error: 'Owner PIN ghalat hai.' };
+    const u = db.users.find(x => x.id === b.userId); if (!u) return { ok: false, error: 'User nahi mila.' };
+    u.blocked = b.blocked ? 1 : 0; saveDb();
+    return { ok: true, user: adminUser(u) };
+  },
+  // ---------- listings with payment-approval info (Admin Panel inner "Listings") ----------
+  'POST /api/adminlistings': (b) => {
+    if (!ownerOk(b)) return { ok: false, error: 'Owner PIN ghalat hai.' };
+    return { ok: true, listings: db.listings.map(l => {
+      const seller = db.users.find(u => u.id === l.sellerId);
+      const deal = db.deals.find(d => d.listingId === l.id);
+      return { ...l, seller: seller ? { fullName: seller.fullName, email: seller.email } : null,
+        deal: deal ? { id: deal.id, status: deal.status, price: deal.price, fee: deal.fee, total: deal.total,
+          paymentMethod: deal.paymentMethod, paymentRef: deal.paymentRef, paidAt: deal.paidAt, approvedAt: deal.approvedAt } : null };
+    }) };
+  },
+
   // ---------- admin panel (link only, OWNER_PIN, no user token) ----------
   'POST /api/adminstats': (b) => {
     if (!ownerOk(b)) return { ok: false, error: 'Owner PIN ghalat hai.' };
-    return { ok: true, users: db.users.length, listings: db.listings.length, chats: db.chats.length, deals: db.deals.length };
+    return { ok: true, users: verifiedUsers().length, totalUsers: db.users.length, listings: db.listings.length, chats: db.chats.length, deals: db.deals.length };
   },
   'POST /api/adminlist': (b) => {
     if (!ownerOk(b)) return { ok: false, error: 'Owner PIN ghalat hai.' };
-    return { ok: true, users: db.users.map(adminUser), deals: db.deals.map(adminDeal),
+    return { ok: true, users: verifiedUsers().map(adminUser), deals: db.deals.map(adminDeal),
+      dealsByUser: dealsByUser(),
       pendingApprovals: db.deals.filter(d => d.status === 'pending-approval').map(adminDeal),
       disputes: db.chats.filter(c => c.type === 'dispute').map(c => ({ chatId: c.id, dealId: c.dealId,
         dealStatus: (getDeal(c.dealId) || {}).status || null,
