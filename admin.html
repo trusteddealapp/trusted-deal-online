@@ -260,6 +260,31 @@
       .deal-title { font-weight: 800; font-size: 1.03rem; margin: 0 0 6px; word-break: break-word; }
       .deal-meta { color: var(--muted); font-size: 0.93rem; line-height: 1.55; margin: 0; word-break: break-word; }
       .deal-meta strong { color: var(--ink); font-weight: 600; }
+      .approval-timer { background: #fef3c7; color: #92400e; border: 1.5px solid #fcd34d; border-radius: 10px; padding: 8px 12px; font-weight: 800; font-size: 0.95rem; margin: 10px 0 0; }
+      .approval-shot { margin: 12px 0 0; }
+      .approval-shot b { display: block; margin-bottom: 6px; }
+      .approval-shot img { width: 100%; max-width: 520px; border: 1.5px solid var(--line); border-radius: 12px; display: block; }
+      .approval-shot .shot-name { color: var(--muted); font-size: 0.85rem; margin-top: 4px; }
+      /* v1.4.9 live-attach: connection + problems bar at the top of the panel */
+      .conn-bar { border-radius: 12px; padding: 12px 14px; font-weight: 800; font-size: 1rem; margin: 0 0 10px; }
+      .conn-bar.ok { background: #dcfce7; color: #166534; border: 1.5px solid #86efac; }
+      .conn-bar.bad { background: #fee2e2; color: #991b1b; border: 1.5px solid #fca5a5; }
+      .conn-bar.checking { background: #fef3c7; color: #92400e; border: 1.5px solid #fcd34d; }
+      .problems-box { margin: 0 0 14px; }
+      .problem-row { background: #fef2f2; border: 1.5px solid #fca5a5; border-radius: 10px; padding: 10px 12px; margin: 6px 0; font-size: 0.95rem; color: #7f1d1d; }
+      .problem-row.warn { background: #fffbeb; border-color: #fcd34d; color: #78350f; }
+      .problem-row b { display: block; margin-bottom: 2px; }
+      .problem-row .p-deal { color: var(--muted); font-size: 0.85rem; }
+      .problem-row button { margin-top: 6px; }
+      /* v1.4.9 Inbox: one thread per paid deal */
+      .inbox-thread { cursor: pointer; }
+      .inbox-thread:hover { border-color: var(--accent); }
+      .inbox-shot img { width: 100%; max-width: 260px; border: 1.5px solid var(--line); border-radius: 10px; display: block; margin-top: 8px; }
+      .imsg { padding: 8px 12px; border-radius: 12px; margin: 8px 0; max-width: 92%; font-size: 0.95rem; line-height: 1.45; }
+      .imsg .imsg-who { display: block; font-size: 0.8rem; font-weight: 800; margin-bottom: 2px; color: var(--muted); }
+      .imsg.admin { background: #ede9fe; margin-left: auto; }
+      .imsg.buyer, .imsg.seller { background: #f1f5f9; }
+      .imsg.system { background: #fef3c7; color: #92400e; font-size: 0.88rem; max-width: 100%; text-align: center; }
       .deal-status {
         display: inline-block;
         margin-top: 8px;
@@ -317,6 +342,22 @@
         background: transparent;
         color: var(--red);
         border: 2px solid var(--red);
+      }
+      .btn-return {
+        background: #b42318;
+        color: #fff;
+        border: 0;
+      }
+      .mismatch-warn {
+        background: var(--red-bg);
+        color: var(--red);
+        border: 1.5px solid #f5c6c2;
+        border-radius: 10px;
+        padding: 10px 12px;
+        font-weight: 700;
+        font-size: 0.93rem;
+        line-height: 1.5;
+        margin: 10px 0 0;
       }
       .chat-item {
         width: 100%;
@@ -580,9 +621,15 @@
             <div class="count-box"><div class="num" id="countDeals">–</div><div class="lbl">Deals</div></div>
           </div>
 
+          <!-- v1.4.9 live-attach: same server the app uses, live status on top.
+               Green = Connected, sab theek hai. Red = koi bhi masla, chhota bhi. -->
+          <div id="connBar" class="conn-bar checking">⏳ Server se connect ho raha hai…</div>
+          <div id="problemsBox" class="problems-box" style="display:none"></div>
+
           <div class="tabs" role="tablist" aria-label="Admin screens">
             <button class="tab-btn active" id="tabOverview" type="button">Overview</button>
             <button class="tab-btn" id="tabChats" type="button">Chats</button>
+            <button class="tab-btn" id="tabInbox" type="button">Inbox</button>
             <button class="tab-btn" id="tabDeals" type="button">Deals</button>
             <button class="tab-btn" id="tabListings" type="button">Listings</button>
             <button class="tab-btn" id="tabUsers" type="button">Users</button>
@@ -636,6 +683,26 @@
               <!-- LIVE-ONLY RULE: this list comes only from /api/admindirectchats (real CONFIRMED users from the server — signed up AND email-OTP verified). Never add demo/sample names here — if the server returns no users, the list stays empty. -->
               <p class="section-note">Har user ke saath direct chat — naam par tap karein, message likhein, user ko Admin ki taraf se dikhega.</p>
               <div id="directChatsList"></div>
+            </div>
+          </div>
+
+          <div class="view" id="view-inbox">
+            <div class="section">
+              <h3>Inbox — approvals &amp; payment threads</h3>
+              <p class="section-note">Har payment approval ek thread hai — buyer/seller, sender, method, Transaction ID, screenshot, amount + fee + total, aur 15-min countdown. Thread kholein, poori history dekhein (payment report → admin check → approve/reject), aur wahin se buyer/seller ko message bhejein.</p>
+              <div id="inboxList"></div>
+              <div id="inboxThreadBox" style="display:none">
+                <div class="chat-head"><span id="inboxThreadTitle">Thread</span><span class="deal-status" id="inboxThreadStatus"></span></div>
+                <div id="inboxThreadSummary"></div>
+                <div id="inboxThreadMessages" class="chat-messages"></div>
+                <div class="deal-actions" id="inboxThreadActions"></div>
+                <div class="chat-input-row">
+                  <input id="inboxReplyInput" type="text" placeholder="Buyer/seller ko message likhein…" autocomplete="off" />
+                  <button class="btn-open btn-send" id="inboxSendBtn" type="button">Send</button>
+                </div>
+                <div class="deal-result" id="inboxThreadResult" aria-live="polite"></div>
+                <div class="deal-actions"><button class="btn-open" id="inboxBackBtn" type="button">← Back to Inbox</button></div>
+              </div>
             </div>
           </div>
 
@@ -722,6 +789,11 @@
         var disputeChatResult = document.getElementById("disputeChatResult");
         var openDisputeDealId = null;
         var openDirectUserId = null;
+        var cacheInboxThreads = [];
+        var openInboxDealId = null;
+        var _pollTimer = null;
+        var connBar = null;
+        var problemsBox = null;
         var cacheUsers = [];
         var cacheDeals = [];
         var cacheDealsByUser = [];
@@ -748,14 +820,14 @@
 
         function showView(name) {
           closeDirectChat();
-          ["overview", "chats", "deals", "listings", "users"].forEach(function (v) {
+          ["overview", "chats", "inbox", "deals", "listings", "users"].forEach(function (v) {
             var el = document.getElementById("view-" + v);
             if (el) el.classList.toggle("show", v === name);
             var tab = document.getElementById("tab" + v.charAt(0).toUpperCase() + v.slice(1));
             if (tab) tab.classList.toggle("active", v === name);
           });
         }
-        ["overview", "chats", "deals", "listings", "users"].forEach(function (v) {
+        ["overview", "chats", "inbox", "deals", "listings", "users"].forEach(function (v) {
           var tab = document.getElementById("tab" + v.charAt(0).toUpperCase() + v.slice(1));
           if (tab) tab.addEventListener("click", function () { showView(v); });
         });
@@ -929,6 +1001,21 @@
           });
         }
 
+        function fmtApprovalLeft(ms) {
+          if (ms == null || ms <= 0) return "0:00";
+          var s = Math.floor(ms / 1000);
+          var m = Math.floor(s / 60); s -= m * 60;
+          return m + ":" + ("0" + s).slice(-2);
+        }
+        setInterval(function () {
+          document.querySelectorAll("[data-approval-expires]").forEach(function (el) {
+            var left = parseInt(el.getAttribute("data-approval-expires"), 10) - Date.now();
+            el.textContent = left > 0
+              ? "⏳ Approve within " + fmtApprovalLeft(left) + " — 15 minutes is the maximum time, approve anytime (5 sec, 10 sec, 1 min, 2 min)."
+              : "⏳ Approval time khatam — deal wapas negotiating par hai, buyer dobara report kar sakta hai.";
+          });
+        }, 1000);
+
         function renderApprovals(approvals) {
           approvalsList.innerHTML = "";
           if (!Array.isArray(approvals) || approvals.length === 0) {
@@ -958,8 +1045,45 @@
             if (seller) parts.push("Seller: " + seller);
             if (d.paymentMethod) parts.push("Paid via: " + d.paymentMethod);
             if (d.paymentRef) parts.push("Ref: " + d.paymentRef);
+            if (d.paymentSender && (d.paymentSender.name || d.paymentSender.account)) parts.push("Payment sent from: " + (d.paymentSender.name || "—") + " (" + (d.paymentSender.account || d.paymentSender.mobile || "—") + ")");
             meta.textContent = parts.join("  •  ");
             if (parts.length) card.appendChild(meta);
+            if (d.paymentSenderMismatch) {
+              var warn = document.createElement("div");
+              warn.className = "mismatch-warn";
+              warn.textContent = "⚠ SENDER MISMATCH — payment buyer ke apne account se nahi aayi. Approve mat karein. Return to Sender dabayein — payment usi account mein wapas jayegi jahan se aayi thi, deal start nahi hogi.";
+              card.appendChild(warn);
+            }
+            // v1.4.9 — 15-min approval window (starts when buyer clicks
+            // "I Sent the Payment"). Countdown; approve any time inside
+            // it, deal starts immediately — no waiting the full 15 min.
+            var expMs = (d.approvalExpiresAt || d.approvalExpiresInMs != null) ? (d.approvalExpiresAt ? (d.approvalExpiresAt - Date.now()) : d.approvalExpiresInMs) : null;
+            if (expMs != null) {
+              var timer = document.createElement("div");
+              timer.className = "approval-timer";
+              timer.setAttribute("data-approval-expires", String(d.approvalExpiresAt || (Date.now() + expMs)));
+              timer.textContent = "⏳ Approve within " + fmtApprovalLeft(expMs) + " — 15 minutes is the maximum time, approve anytime (5 sec, 10 sec, 1 min, 2 min).";
+              card.appendChild(timer);
+            }
+            // v1.4.9 — payment screenshot shown LARGE in the card (demo).
+            if (d.paymentProof && d.paymentProof.dataUrl) {
+              var shot = document.createElement("div");
+              shot.className = "approval-shot";
+              var shotTitle = document.createElement("b");
+              shotTitle.textContent = "Submitted Payment Screenshot:";
+              shot.appendChild(shotTitle);
+              var img = document.createElement("img");
+              img.src = d.paymentProof.dataUrl;
+              img.alt = "Payment screenshot — " + (d.paymentProof.name || "");
+              shot.appendChild(img);
+              if (d.paymentProof.name) { var sn = document.createElement("div"); sn.className = "shot-name"; sn.textContent = d.paymentProof.name; shot.appendChild(sn); }
+              card.appendChild(shot);
+            } else if (d.paymentProof && d.paymentProof.name) {
+              var shot2 = document.createElement("div");
+              shot2.className = "approval-shot";
+              shot2.textContent = "Submitted Payment Screenshot: " + d.paymentProof.name + " (image nahi mili)";
+              card.appendChild(shot2);
+            }
             var badge = document.createElement("span");
             badge.className = "deal-status";
             badge.textContent = "Pending approval";
@@ -972,7 +1096,7 @@
             var btnApprove = document.createElement("button");
             btnApprove.type = "button";
             btnApprove.className = "btn-approve";
-            btnApprove.textContent = "Approve Payment";
+            btnApprove.textContent = "✓ Approve — Payment mil gaya";
             var btnReject = document.createElement("button");
             btnReject.type = "button";
             btnReject.className = "btn-reject";
@@ -985,6 +1109,14 @@
             });
             actions.appendChild(btnApprove);
             actions.appendChild(btnReject);
+            var btnReturn = document.createElement("button");
+            btnReturn.type = "button";
+            btnReturn.className = "btn-return";
+            btnReturn.textContent = "✕ Reject / Return to Sender";
+            btnReturn.addEventListener("click", function () {
+              runApprovalAction(d, "return", result, [btnApprove, btnReject, btnReturn]);
+            });
+            actions.appendChild(btnReturn);
             card.appendChild(actions);
             card.appendChild(result);
             approvalsList.appendChild(card);
@@ -1002,7 +1134,9 @@
           resultEl.className = "deal-result show";
           resultEl.textContent = "Working…";
           var path = action === "approve" ? "/api/approvepayment" : "/api/rejectpayment";
-          postJson(path, { ownerPin: ownerPin, dealId: id }).then(function (r) {
+          var body = { ownerPin: ownerPin, dealId: id };
+          if (action === "return") body.returnToSender = true;
+          postJson(path, body).then(function (r) {
             buttons.forEach(function (b) { b.disabled = false; });
             if (!r.ok || !r.data || !r.data.ok) {
               resultEl.className = "deal-result show err";
@@ -1013,6 +1147,8 @@
             resultEl.className = "deal-result show ok";
             resultEl.textContent = action === "approve"
               ? "Payment approved — deal started (Admin Approved). The seller can now hand over the channel."
+              : action === "return"
+              ? "Payment returned to sender — deal NOT started. Payment usi account mein wapas jayegi jahan se aayi thi."
               : "Payment rejected — the deal is back to negotiating.";
             loadPanel(false);
           }).catch(function () {
@@ -1341,12 +1477,19 @@
               parts.push("Deal: " + l.deal.status);
               if (l.deal.paymentMethod) parts.push("Paid via: " + l.deal.paymentMethod);
               if (l.deal.paymentRef) parts.push("Ref: " + l.deal.paymentRef);
+              if (l.deal.paymentSender && (l.deal.paymentSender.name || l.deal.paymentSender.account)) parts.push("Payment sent from: " + (l.deal.paymentSender.name || "—") + " (" + (l.deal.paymentSender.account || l.deal.paymentSender.mobile || "—") + ")");
               parts.push("Fee (5%): Rs. " + l.deal.fee + "  •  Buyer pays total: Rs. " + l.deal.total);
             } else {
               parts.push("No deal yet — payment approval tabhi aayegi jab buyer payment report kare.");
             }
             meta.textContent = parts.join("  •  ");
             card.appendChild(meta);
+            if (l.deal && l.deal.paymentSenderMismatch) {
+              var mwarn = document.createElement("div");
+              mwarn.className = "mismatch-warn";
+              mwarn.textContent = "⚠ SENDER MISMATCH — payment buyer ke apne account se nahi aayi. Approve mat karein. Return to Sender dabayein.";
+              card.appendChild(mwarn);
+            }
             if (l.deal && l.deal.status === "pending-approval") {
               var note = document.createElement("p");
               note.className = "section-note";
@@ -1363,6 +1506,12 @@
               btnApprove.addEventListener("click", function () { runApprovalAction(l.deal, "approve", result, [btnApprove, btnReject]); });
               btnReject.addEventListener("click", function () { runApprovalAction(l.deal, "reject", result, [btnApprove, btnReject]); });
               actions.appendChild(btnApprove); actions.appendChild(btnReject);
+              if (l.deal.paymentSenderMismatch) {
+                var btnReturn2 = document.createElement("button");
+                btnReturn2.type = "button"; btnReturn2.className = "btn-return"; btnReturn2.textContent = "Return to Sender";
+                btnReturn2.addEventListener("click", function () { runApprovalAction(l.deal, "return", result, [btnApprove, btnReject, btnReturn2]); });
+                actions.appendChild(btnReturn2);
+              }
               card.appendChild(actions); card.appendChild(result);
             }
             listingsList.appendChild(card);
@@ -1521,6 +1670,248 @@
           });
         }
 
+        /* ---------- v1.4.9 live-attach: connection + problems bar ---------- */
+        function renderConnBar(problems, down, serverVersion) {
+          if (!connBar) { connBar = document.getElementById("connBar"); problemsBox = document.getElementById("problemsBox"); }
+          if (!connBar) return;
+          problemsBox.innerHTML = "";
+          if (down) {
+            connBar.className = "conn-bar bad";
+            connBar.textContent = "● Server nahi mil raha — panel live nahi hai. Connection ya server check karein, phir Refresh dabayen.";
+            problemsBox.style.display = "none";
+            return;
+          }
+          var list = Array.isArray(problems) ? problems : [];
+          if (list.length === 0) {
+            connBar.className = "conn-bar ok";
+            connBar.textContent = "● Connected — sab theek hai" + (serverVersion && serverVersion.name ? "  •  Server v" + serverVersion.name : "");
+            problemsBox.style.display = "none";
+            return;
+          }
+          var errs = list.filter(function (x) { return x.severity !== "warning"; }).length;
+          connBar.className = "conn-bar bad";
+          connBar.textContent = "● Problem hai — " + list.length + " masla" + (list.length > 1 ? "y" : "") + " mila" + (errs ? " (" + errs + " zaroori)" : "") + " — neeche dekhein.";
+          list.forEach(function (pr) {
+            var row = document.createElement("div");
+            row.className = "problem-row" + (pr.severity === "warning" ? " warn" : "");
+            var b = document.createElement("b");
+            b.textContent = (pr.severity === "warning" ? "⚠ " : "⛔ ") + (pr.kind || "masla");
+            row.appendChild(b);
+            var t = document.createElement("div");
+            t.textContent = pr.message || "";
+            row.appendChild(t);
+            if (pr.dealCode) { var dc = document.createElement("div"); dc.className = "p-deal"; dc.textContent = "Deal " + pr.dealCode; row.appendChild(dc); }
+            if (pr.issueId) {
+              var rb = document.createElement("button");
+              rb.type = "button"; rb.className = "btn-open"; rb.textContent = "✓ Theek ho gaya — Resolve";
+              rb.addEventListener("click", function () {
+                rb.disabled = true;
+                postJson("/api/adminresolveissue", { ownerPin: ownerPin, id: pr.issueId }).then(function () { pollProblems(); });
+              });
+              row.appendChild(rb);
+            }
+            problemsBox.appendChild(row);
+          });
+          problemsBox.style.display = "block";
+        }
+        function pollProblems() {
+          if (!ownerPin) return Promise.resolve();
+          return postJson("/api/adminproblems", { ownerPin: ownerPin }).then(function (r) {
+            if (!r.ok || !r.data || !r.data.ok) { renderConnBar(null, true); return; }
+            renderConnBar(r.data.problems || [], false, r.data.serverVersion);
+            if (r.data.counts) setCounts(r.data.counts);
+          }).catch(function () { renderConnBar(null, true); });
+        }
+        function startProblemPolling() {
+          if (_pollTimer) return;
+          _pollTimer = setInterval(function () {
+            pollProblems();
+            var inboxView = document.getElementById("view-inbox");
+            if (inboxView && inboxView.classList.contains("show") && !openInboxDealId) loadInboxThreads();
+          }, 10000);
+        }
+        /* ---------- v1.4.9 Inbox: approval threads ---------- */
+        function inboxMetaParts(d) {
+          var parts = [];
+          if (d.price != null) parts.push("Amount: Rs. " + d.price);
+          if (d.fee != null) parts.push("Fee (5%): Rs. " + d.fee);
+          if (d.total != null) parts.push("Total: Rs. " + d.total);
+          var buyer = d.buyer && (d.buyer.fullName || d.buyer.email);
+          if (buyer) parts.push("Buyer: " + buyer);
+          var seller = d.seller && (d.seller.fullName || d.seller.email);
+          if (seller) parts.push("Seller: " + seller);
+          if (d.paymentMethod) parts.push("Paid via: " + d.paymentMethod);
+          if (d.paymentRef) parts.push("Txn ID: " + d.paymentRef);
+          if (d.paymentSender && (d.paymentSender.name || d.paymentSender.account)) parts.push("Sender: " + (d.paymentSender.name || "—") + " (" + (d.paymentSender.account || d.paymentSender.mobile || "—") + ")");
+          return parts;
+        }
+        function loadInboxThreads() {
+          if (!ownerPin) return Promise.resolve();
+          return postJson("/api/admindealthreads", { ownerPin: ownerPin }).then(function (r) {
+            if (r.ok && r.data && r.data.ok && Array.isArray(r.data.threads)) {
+              cacheInboxThreads = r.data.threads;
+              renderInboxThreads(cacheInboxThreads);
+            }
+          }).catch(function () {});
+        }
+        function renderInboxThreads(threads) {
+          var host = document.getElementById("inboxList");
+          if (!host) return;
+          host.innerHTML = "";
+          if (!Array.isArray(threads) || threads.length === 0) {
+            var empty = document.createElement("div");
+            empty.className = "empty";
+            empty.textContent = "Koi payment thread nahi — abhi tak kisi buyer ne payment report nahi ki.";
+            host.appendChild(empty);
+            return;
+          }
+          threads.forEach(function (d) {
+            var card = document.createElement("div");
+            card.className = "deal-card inbox-thread";
+            var title = document.createElement("p");
+            title.className = "deal-title";
+            title.textContent = "Deal " + (dealIdOf(d) || "");
+            card.appendChild(title);
+            var meta = document.createElement("p");
+            meta.className = "deal-meta";
+            meta.textContent = inboxMetaParts(d).join("  •  ");
+            card.appendChild(meta);
+            if (d.paymentSenderMismatch) {
+              var warn = document.createElement("div");
+              warn.className = "mismatch-warn";
+              warn.textContent = "⚠ SENDER MISMATCH — payment buyer ke apne account se nahi aayi.";
+              card.appendChild(warn);
+            }
+            var expMs = (d.approvalExpiresAt || d.approvalExpiresInMs != null) ? (d.approvalExpiresAt ? (d.approvalExpiresAt - Date.now()) : d.approvalExpiresInMs) : null;
+            if (d.status === "pending-approval" && expMs != null) {
+              var timer = document.createElement("div");
+              timer.className = "approval-timer";
+              timer.setAttribute("data-approval-expires", String(d.approvalExpiresAt || (Date.now() + expMs)));
+              timer.textContent = "⏳ Approve within " + fmtApprovalLeft(expMs);
+              card.appendChild(timer);
+            }
+            if (d.paymentProof && d.paymentProof.dataUrl) {
+              var shot = document.createElement("div");
+              shot.className = "inbox-shot";
+              var img = document.createElement("img");
+              img.src = d.paymentProof.dataUrl;
+              img.alt = "Payment screenshot";
+              shot.appendChild(img);
+              card.appendChild(shot);
+            }
+            var badge = document.createElement("span");
+            badge.className = "deal-status";
+            badge.textContent = d.status === "pending-approval" ? "Pending approval" : (d.status || "");
+            card.appendChild(badge);
+            if (d.lastMessage) {
+              var last = document.createElement("p");
+              last.className = "deal-meta";
+              last.textContent = "Last: " + (d.lastMessage.senderName || d.lastMessage.senderLabel || "") + ": " + (d.lastMessage.text || "");
+              card.appendChild(last);
+            }
+            card.addEventListener("click", function () { openInboxThread(dealIdOf(d)); });
+            host.appendChild(card);
+          });
+        }
+        function openInboxThread(dealId) {
+          if (!dealId) return;
+          openInboxDealId = dealId;
+          document.getElementById("inboxList").style.display = "none";
+          var box = document.getElementById("inboxThreadBox");
+          box.style.display = "block";
+          document.getElementById("inboxThreadTitle").textContent = "Deal " + dealId;
+          document.getElementById("inboxThreadMessages").innerHTML = "";
+          document.getElementById("inboxThreadSummary").innerHTML = "";
+          document.getElementById("inboxThreadActions").innerHTML = "";
+          postJson("/api/admindealthread", { ownerPin: ownerPin, dealId: dealId }).then(function (r) {
+            if (!r.ok || !r.data || !r.data.ok) {
+              document.getElementById("inboxThreadResult").className = "deal-result show err";
+              document.getElementById("inboxThreadResult").textContent = (r.data && r.data.error) || REACH_ERROR;
+              return;
+            }
+            var d = r.data.deal;
+            document.getElementById("inboxThreadStatus").textContent = d.status || "";
+            var sum = document.getElementById("inboxThreadSummary");
+            var meta = document.createElement("p");
+            meta.className = "deal-meta";
+            meta.textContent = inboxMetaParts(d).join("  •  ");
+            sum.appendChild(meta);
+            if (d.paymentSenderMismatch) {
+              var warn = document.createElement("div");
+              warn.className = "mismatch-warn";
+              warn.textContent = "⚠ SENDER MISMATCH — payment buyer ke apne account se nahi aayi. Approve mat karein. Return to Sender dabayein.";
+              sum.appendChild(warn);
+            }
+            if (d.paymentProof && d.paymentProof.dataUrl) {
+              var shot = document.createElement("div");
+              shot.className = "approval-shot";
+              var b = document.createElement("b"); b.textContent = "Submitted Payment Screenshot:"; shot.appendChild(b);
+              var img = document.createElement("img"); img.src = d.paymentProof.dataUrl; img.alt = "Payment screenshot"; shot.appendChild(img);
+              sum.appendChild(shot);
+            }
+            var msgsHost = document.getElementById("inboxThreadMessages");
+            msgsHost.innerHTML = "";
+            (r.data.messages || []).forEach(function (m) {
+              var div = document.createElement("div");
+              div.className = "imsg " + (m.senderLabel || "user");
+              var who = document.createElement("span");
+              who.className = "imsg-who";
+              who.textContent = m.senderLabel === "admin" ? "Admin (Mister Ibrahim)" : (m.senderName || m.senderLabel || "");
+              div.appendChild(who);
+              var tx = document.createElement("span");
+              tx.textContent = m.text || "";
+              div.appendChild(tx);
+              msgsHost.appendChild(div);
+            });
+            msgsHost.scrollTop = msgsHost.scrollHeight;
+            // Approve / Reject / Return — same actions as the overview card.
+            var acts = document.getElementById("inboxThreadActions");
+            acts.innerHTML = "";
+            if (d.status === "pending-approval") {
+              var result = document.getElementById("inboxThreadResult");
+              var bA = document.createElement("button"); bA.type = "button"; bA.className = "btn-approve"; bA.textContent = "✓ Approve — Payment mil gaya";
+              var bR = document.createElement("button"); bR.type = "button"; bR.className = "btn-reject"; bR.textContent = "Reject";
+              var bT = document.createElement("button"); bT.type = "button"; bT.className = "btn-return"; bT.textContent = "✕ Reject / Return to Sender";
+              bA.addEventListener("click", function () { runApprovalAction(d, "approve", result, [bA, bR, bT]); });
+              bR.addEventListener("click", function () { runApprovalAction(d, "reject", result, [bA, bR, bT]); });
+              bT.addEventListener("click", function () { runApprovalAction(d, "return", result, [bA, bR, bT]); });
+              acts.appendChild(bA); acts.appendChild(bR); acts.appendChild(bT);
+            }
+          }).catch(function () {
+            document.getElementById("inboxThreadResult").className = "deal-result show err";
+            document.getElementById("inboxThreadResult").textContent = REACH_ERROR;
+          });
+        }
+        function closeInboxThread() {
+          openInboxDealId = null;
+          document.getElementById("inboxThreadBox").style.display = "none";
+          document.getElementById("inboxList").style.display = "block";
+          renderInboxThreads(cacheInboxThreads);
+        }
+        document.getElementById("inboxBackBtn").addEventListener("click", closeInboxThread);
+        document.getElementById("inboxSendBtn").addEventListener("click", function () {
+          var input = document.getElementById("inboxReplyInput");
+          var text = (input.value || "").trim();
+          var result = document.getElementById("inboxThreadResult");
+          if (!text || !openInboxDealId) return;
+          result.className = "deal-result show";
+          result.textContent = "Sending…";
+          postJson("/api/adminsenddealmessage", { ownerPin: ownerPin, dealId: openInboxDealId, text: text }).then(function (r) {
+            if (!r.ok || !r.data || !r.data.ok) {
+              result.className = "deal-result show err";
+              result.textContent = (r.data && r.data.error) || REACH_ERROR;
+              return;
+            }
+            input.value = "";
+            result.className = "deal-result show ok";
+            result.textContent = "Message bhej diya gaya.";
+            openInboxThread(openInboxDealId);
+          }).catch(function () {
+            result.className = "deal-result show err";
+            result.textContent = REACH_ERROR;
+          });
+        });
+
         function loadPanel(showLoadingNote) {
           clearMessages();
           if (showLoadingNote) show(infoMsg, "Connecting to the server…");
@@ -1546,7 +1937,9 @@
                 postJson("/api/adminapprovals", { ownerPin: ownerPin }),
                 postJson("/api/admindisputes", { ownerPin: ownerPin }),
                 postJson("/api/adminlistings", { ownerPin: ownerPin }),
-                postJson("/api/admindirectchats", { ownerPin: ownerPin })
+                postJson("/api/admindirectchats", { ownerPin: ownerPin }),
+                postJson("/api/adminproblems", { ownerPin: ownerPin }),
+                postJson("/api/admindealthreads", { ownerPin: ownerPin })
               ]);
             })
             .then(function (results) {
@@ -1557,6 +1950,8 @@
               var disputesRes = results[3];
               var listingsRes = results[4];
               var directRes = results[5];
+              var problemsRes = results[6];
+              var threadsRes = results[7];
 
               if (stats.status === 404 || list.status === 404) {
                 showUnreachable();
@@ -1629,6 +2024,19 @@
                 renderDeals(cacheDeals, dealsViewList);
                 renderListingsView(cacheListings);
                 renderUsersView(cacheUsers);
+                // v1.4.9 live-attach: connection + problems bar (same server,
+                // same data as the app) + Inbox threads. Polls every 10s.
+                if (problemsRes && problemsRes.ok && problemsRes.data && problemsRes.data.ok) {
+                  renderConnBar(problemsRes.data.problems || [], false, problemsRes.data.serverVersion);
+                  if (problemsRes.data.counts) setCounts(problemsRes.data.counts);
+                } else if (problemsRes) {
+                  renderConnBar(null, true);
+                }
+                var threads = (threadsRes && threadsRes.ok && threadsRes.data && Array.isArray(threadsRes.data.threads)) ? threadsRes.data.threads : [];
+                cacheInboxThreads = threads;
+                renderInboxThreads(threads);
+                if (openInboxDealId) openInboxThread(openInboxDealId);
+                startProblemPolling();
                 if (openDirectUserId) openDirectChat(openDirectUserId);
                 show(okMsg, "Connected. Showing the latest data from the server.");
               } else {
@@ -1643,6 +2051,7 @@
             .catch(function () {
               hide(infoMsg);
               dashboard.classList.remove("show");
+              renderConnBar(null, true);
               showUnreachable();
             })
             .then(function () {
