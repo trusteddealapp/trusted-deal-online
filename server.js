@@ -31,8 +31,8 @@ const AUTO_RELEASE_AFTER_7_DAYS = process.env.AUTO_RELEASE_AFTER_7_DAYS === '1';
 const OWNER_PIN = process.env.OWNER_PIN || '';
 // App version the server expects (v1.4.9). The panel flags any account
 // whose app reports an older versionCode via /api/mydeals.
-const SERVER_APP_VERSION_CODE = 19; /* v1.4.14: matches app versionCode 19 */
-const SERVER_APP_VERSION_NAME = '1.4.14';
+const SERVER_APP_VERSION_CODE = 20; /* v1.4.15: matches app versionCode 20 */
+const SERVER_APP_VERSION_NAME = '1.4.15';
 
 const DEFAULT_SETTINGS = { appName: 'Trusted Deal', appEmail: '', currency: 'PKR' };
 // Normalises a partial/empty db.json (e.g. the repo's `{}` seed): every missing
@@ -55,6 +55,8 @@ function loadDb() {
     dealMessages: arr(raw.dealMessages),
     otps: arr(raw.otps),
     issues: arr(raw.issues),
+    supportRequests: arr(raw.supportRequests), // v1.4.15: Help & Support requests (user -> Admin)
+    supportMessages: arr(raw.supportMessages), // v1.4.15: Help & Support messages
     sessions: (raw.sessions && typeof raw.sessions === 'object' && !Array.isArray(raw.sessions)) ? raw.sessions : {},
     settings: { ...DEFAULT_SETTINGS, ...(raw.settings && typeof raw.settings === 'object' ? raw.settings : {}) },
   };
@@ -95,6 +97,19 @@ function recordIssue(type, message, dealCode, source) {
   if (dup) return dup;
   const iss = { id: uid(), type, message: String(message || '').slice(0, 500), dealCode: dealCode || null, source: source || 'server', createdAt: t, resolved: 0 };
   db.issues.push(iss); saveDb(); return iss;
+}
+// ---------- v1.4.15: Help & Support public shapes ----------
+// One request per user+topic while it is not resolved; messages are the
+// thread. Admin sees the same rows via /api/adminsupportrequests.
+function supportRequestPublic(r) {
+  const msgs = db.supportMessages.filter(m => m.requestId === r.id);
+  const last = msgs.slice(-1)[0] || null;
+  return { ...r, messagesCount: msgs.length, lastMessage: last ? { text: last.text, createdAt: last.createdAt, senderId: last.senderId } : null };
+}
+function supportMessagePublic(r, m) {
+  const senderLabel = m.senderId === 'admin' ? 'admin' : 'user';
+  const senderName = m.senderId === 'admin' ? 'Admin (Mister Ibrahim)' : ((db.users.find(u => u.id === m.senderId) || {}).fullName || 'You');
+  return { ...m, senderLabel, senderName };
 }
 // One thread per deal: payment report -> admin check -> approve/reject,
 // plus buyer/seller/admin deal-chat messages. Direct (Deal ID) deals have
@@ -386,6 +401,124 @@ const routes = {
     if (p) { p.emailVerified = 1; }
     saveDb();
     return { ok: true };
+  },
+
+  // ---------- v1.4.15: profile edit, change/forgot password, Help & Support ----------
+  'POST /api/updateprofile': (b) => {
+    const me = auth(null, b); if (!me) return { ok: false, error: 'Login karein.' }; const bc = blockedCheck(me); if (bc) return bc;
+    const name = String(b.fullName || '').trim();
+    const mobile = String(b.mobile || '').trim();
+    const email = String(b.email || '').trim().toLowerCase();
+    if (!name) return { ok: false, error: 'Full Name zaroori hai.' };
+    if (!mobile) return { ok: false, error: 'Mobile Number zaroori hai.' };
+    if (!email || !email.includes('@')) return { ok: false, error: 'Sahi email likhein.' };
+    // v1.4.15: Sender Name = profile name — payment sender matching uses the
+    // CURRENT stored name, so name edit is allowed (user-approved form).
+    if (db.users.find(p => p.mobile && p.id !== me.id && p.mobile.replace(/\D/g, '') === mobile.replace(/\D/g, ''))) return { ok: false, error: 'Ye Mobile Number pehle se use ho raha hai.', field: 'mobile' };
+    if (email !== me.email) {
+      if (db.users.find(p => p.email === email)) return { ok: false, error: 'Ye email pehle se use ho raha hai.', field: 'email' };
+      // New email must have passed OTP first (verified via /api/verifyotpcode
+      // on the NEW email) — email is saved ONLY after Verify.
+      const otp = db.otps.find(o => o.email === email);
+      if (!otp || !otp.verified || otp.expiresAt < now()) return { ok: false, error: 'Pehle naye email ka OTP verify karein.' };
+      db.otps = db.otps.filter(o => o.email !== email);
+      me.email = email;
+      me.emailVerified = 1;
+    }
+    me.fullName = name;
+    me.mobile = mobile;
+    saveDb();
+    return { ok: true, user: pubSelf(me) };
+  },
+  'POST /api/changepassword': (b) => {
+    const me = auth(null, b); if (!me) return { ok: false, error: 'Login karein.' }; const bc = blockedCheck(me); if (bc) return bc;
+    if (!b.currentPassword || me.passwordHash !== sha(me.salt + String(b.currentPassword))) return { ok: false, error: 'Current Password ghalat hai.' };
+    if (!b.newPassword) return { ok: false, error: 'New Password likhein.' };
+    if (b.newPassword !== b.confirmPassword) return { ok: false, error: 'New Password aur Confirm Password same nahi hain.' };
+    const salt = uid(); me.salt = salt; me.passwordHash = sha(salt + String(b.newPassword)); saveDb();
+    return { ok: true };
+  },
+  'POST /api/forgotpassword': (b) => {
+    const email = String(b.email || '').trim().toLowerCase();
+    const p = db.users.find(x => x.email === email);
+    if (!p) return { ok: false, error: 'Is email par koi account nahi mila.' };
+    if (p.blocked) return { ok: false, error: 'Ye account block hai. Trusted Deal se rabta karein.' };
+    const otp = db.otps.find(o => o.email === email);
+    if (!otp || !otp.verified || otp.expiresAt < now()) return { ok: false, error: 'Pehle email OTP verify karein.' };
+    if (!b.newPassword) return { ok: false, error: 'New Password likhein.' };
+    if (b.newPassword !== b.confirmPassword) return { ok: false, error: 'New Password aur Confirm Password same nahi hain.' };
+    const salt = uid(); p.salt = salt; p.passwordHash = sha(salt + String(b.newPassword));
+    db.otps = db.otps.filter(o => o.email !== email); saveDb();
+    return { ok: true };
+  },
+
+  // ---------- v1.4.15: Help & Support (user -> Admin) ----------
+  'POST /api/supportmessage': (b) => {
+    const me = auth(null, b); if (!me) return { ok: false, error: 'Login karein.' }; const bc = blockedCheck(me); if (bc) return bc;
+    const text = String(b.text || '').trim(); if (!text) return { ok: false, error: 'Message khali hai.' };
+    let r = null;
+    if (b.requestId) {
+      r = db.supportRequests.find(x => x.id === b.requestId && x.userId === me.id);
+      if (!r) return { ok: false, error: 'Request nahi mili.' };
+    } else {
+      const topic = String(b.topic || 'General').trim().slice(0, 80) || 'General';
+      // Same topic ka khula hua request ho to usi mein message jaye — naya
+      // request sirf tab jab us topic par koi khula request na ho.
+      r = db.supportRequests.find(x => x.userId === me.id && x.topic === topic && x.status !== 'resolved');
+      if (!r) {
+        r = { id: uid(), userId: me.id, topic, status: 'open', createdAt: now(), updatedAt: now() };
+        db.supportRequests.push(r);
+      }
+    }
+    const m = { id: uid(), requestId: r.id, senderId: me.id, text, createdAt: now() };
+    db.supportMessages.push(m);
+    r.status = 'open'; r.updatedAt = now();
+    saveDb();
+    return { ok: true, request: supportRequestPublic(r), message: supportMessagePublic(r, m) };
+  },
+  'GET /api/supportrequests': (b) => {
+    const me = auth(null, b); if (!me) return { ok: false, error: 'Login karein.' };
+    const mine = db.supportRequests.filter(x => x.userId === me.id).sort((a, c) => c.updatedAt - a.updatedAt);
+    return { ok: true, requests: mine.map(supportRequestPublic) };
+  },
+  'GET /api/supportmessages': (b, q) => {
+    const me = auth(null, b); if (!me) return { ok: false, error: 'Login karein.' };
+    const r = db.supportRequests.find(x => x.id === q.requestId && x.userId === me.id);
+    if (!r) return { ok: false, error: 'Request nahi mili.' };
+    return { ok: true, request: supportRequestPublic(r), messages: db.supportMessages.filter(m => m.requestId === r.id).sort((a, c) => a.createdAt - c.createdAt).map(m => supportMessagePublic(r, m)) };
+  },
+  // ---------- v1.4.15: Help & Support — Admin Panel (OWNER_PIN) ----------
+  'POST /api/adminsupportrequests': (b) => {
+    if (!ownerOk(b)) return { ok: false, error: 'Owner PIN ghalat hai.' };
+    const all = db.supportRequests.slice().sort((a, c) => c.updatedAt - a.updatedAt);
+    return { ok: true, openCount: all.filter(x => x.status === 'open').length,
+      requests: all.map(r => ({ ...supportRequestPublic(r), user: pubUser(db.users.find(u => u.id === r.userId)) })) };
+  },
+  'POST /api/adminsupportmessages': (b) => {
+    if (!ownerOk(b)) return { ok: false, error: 'Owner PIN ghalat hai.' };
+    const r = db.supportRequests.find(x => x.id === b.requestId);
+    if (!r) return { ok: false, error: 'Request nahi mili.' };
+    return { ok: true, request: { ...supportRequestPublic(r), user: pubUser(db.users.find(u => u.id === r.userId)) },
+      messages: db.supportMessages.filter(m => m.requestId === r.id).sort((a, c) => a.createdAt - c.createdAt).map(m => supportMessagePublic(r, m)) };
+  },
+  'POST /api/adminsendsupport': (b) => {
+    if (!ownerOk(b)) return { ok: false, error: 'Owner PIN ghalat hai.' };
+    const r = db.supportRequests.find(x => x.id === b.requestId);
+    if (!r) return { ok: false, error: 'Request nahi mili.' };
+    const text = String(b.text || '').trim(); if (!text) return { ok: false, error: 'Message khali hai.' };
+    const m = { id: uid(), requestId: r.id, senderId: 'admin', text, createdAt: now() };
+    db.supportMessages.push(m);
+    r.status = 'replied'; r.updatedAt = now();
+    saveDb();
+    return { ok: true, message: supportMessagePublic(r, m) };
+  },
+  'POST /api/adminresolvesupport': (b) => {
+    if (!ownerOk(b)) return { ok: false, error: 'Owner PIN ghalat hai.' };
+    const r = db.supportRequests.find(x => x.id === b.requestId);
+    if (!r) return { ok: false, error: 'Request nahi mili.' };
+    r.status = b.resolved === false ? 'open' : 'resolved';
+    r.updatedAt = now(); saveDb();
+    return { ok: true, request: supportRequestPublic(r) };
   },
 
   // ---------- listings (Home) ----------
@@ -817,7 +950,7 @@ const routes = {
     });
     return { ok: true, serverOk: true, serverVersion: { code: SERVER_APP_VERSION_CODE, name: SERVER_APP_VERSION_NAME },
       problems, issues: db.issues.filter(i => !i.resolved).sort((a, c) => c.createdAt - a.createdAt),
-      counts: { users: verifiedUsers().length, deals: db.deals.length, pendingApprovals: db.deals.filter(d => d.status === 'pending-approval').length } };
+      counts: { users: verifiedUsers().length, deals: db.deals.length, pendingApprovals: db.deals.filter(d => d.status === 'pending-approval').length, supportOpen: db.supportRequests.filter(x => x.status === 'open').length } };
   },
   'POST /api/adminissues': (b) => {
     if (!ownerOk(b)) return { ok: false, error: 'Owner PIN ghalat hai.' };
