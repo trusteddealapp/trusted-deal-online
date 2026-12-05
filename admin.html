@@ -192,11 +192,11 @@
 
       .counts {
         display: grid;
-        grid-template-columns: repeat(2, 1fr);
+        grid-template-columns: repeat(3, 1fr);
         gap: 12px;
       }
       @media (min-width: 560px) {
-        .counts { grid-template-columns: repeat(4, 1fr); }
+        .counts { grid-template-columns: repeat(3, 1fr); }
       }
       .count-box {
         background: var(--purple-faint);
@@ -204,6 +204,27 @@
         border-radius: 14px;
         padding: 16px 12px;
         text-align: center;
+        position: relative;
+      }
+      /* v1.4.20 — small count badge, top-right of a box. Shown ONLY
+         when the count is > 0 (JS toggles display); hidden otherwise. */
+      .box-badge {
+        position: absolute;
+        top: 6px;
+        right: 6px;
+        min-width: 22px;
+        height: 22px;
+        padding: 0 6px;
+        border-radius: 999px;
+        background: #dc2626;
+        color: #fff;
+        font-size: .78rem;
+        font-weight: 800;
+        line-height: 22px;
+        text-align: center;
+        display: none;
+        align-items: center;
+        justify-content: center;
       }
       .count-box .num {
         font-size: 1.7rem;
@@ -650,6 +671,8 @@
         font-size: .8rem; font-weight: 800; white-space: nowrap;
       }
       .row-chev { color: var(--purple); font-size: 1.3rem; font-weight: 800; }
+      /* v1.4.20 — "Chat" option label on a Disputes list row. */
+      .chat-opt { color: var(--purple); font-size: 0.9rem; font-weight: 800; margin-right: 6px; }
       .deal-status.st-disputed { background: #fee2e2; color: #991b1b; }
       .new-chat-pill {
         display: inline-block;
@@ -897,18 +920,24 @@
         </div>
 
         <div id="dashboard">
-          <!-- v1.4.17: after the PIN, ONLY the 4 boxes show. No green
+          <!-- v1.4.20: after the PIN, ONLY the 6 boxes show (approved
+               demos 6 Dec 2026 ~01:38 PKT). Row 1: Verified Users,
+               Approval, Deals. Row 2: Chats, Help & Support, Disputes.
+               (Deals ↔ Chats SWAPPED vs the old 4-box order.) No green
                Connected box, no tabs row, no "Deals — per person" and no
-               "All deals" on the main screen. No red problem boxes either
-               (user order 5 Dec 2026 ~21:13 PKT — reports live in
-               the Help Support view now). Tap a box for its inner
-               screen — it opens as a NEW FULL screen, not below. -->
+               "All deals" on the main screen. No red problem boxes either.
+               Approval / Help & Support / Disputes carry a small red
+               badge (top-right) that shows ONLY when the count is > 0.
+               Tap a box for its inner screen — it opens as a NEW FULL
+               screen, not below. -->
           <div id="view-main" class="view show">
             <div class="counts" id="countsGrid">
               <button type="button" class="count-box" id="boxUsers"><div class="num" id="countUsers">–</div><div class="lbl">Verified Users</div></button>
-              <button type="button" class="count-box" id="boxApproval"><div class="num" id="countApproval">–</div><div class="lbl">Approval</div></button>
-              <button type="button" class="count-box" id="boxChats"><div class="num" id="countChats">–</div><div class="lbl">Chats</div></button>
+              <button type="button" class="count-box" id="boxApproval"><span class="box-badge" id="badgeApproval" style="display:none"></span><div class="num" id="countApproval">–</div><div class="lbl">Approval</div></button>
               <button type="button" class="count-box" id="boxDeals"><div class="num" id="countDeals">–</div><div class="lbl">Deals</div></button>
+              <button type="button" class="count-box" id="boxChats"><div class="num" id="countChats">–</div><div class="lbl">Chats</div></button>
+              <button type="button" class="count-box" id="boxSupport"><span class="box-badge" id="badgeSupport" style="display:none"></span><div class="num" id="countSupport">–</div><div class="lbl">Help &amp; Support</div></button>
+              <button type="button" class="count-box" id="boxDisputes"><span class="box-badge" id="badgeDisputes" style="display:none"></span><div class="num" id="countDisputes">–</div><div class="lbl">Disputes</div></button>
             </div>
             <p class="main-hint">Tap a box to open it</p>
           </div>
@@ -978,6 +1007,24 @@
             </div>
           </div>
 
+          <!-- v1.4.20 — Disputes = its OWN box (6th) + its OWN full
+               list screen (approved demo 6 Dec 2026 ~01:38 PKT). One row
+               per disputed deal: Deal TD-XXXXXX (TD code, NEVER the hex
+               id), buyer name, seller name, amount, red Disputed pill,
+               "Chat" option. Tapping a row opens the EXISTING v1.4.19
+               dispute chat screen (reused, not duplicated). The Dispute
+               section inside Chats → Inbox stays exactly as it is.
+               The header count comes from the SAME array as the rows,
+               so it can never say "3 active disputes" with 2 rows. -->
+          <div class="view" id="view-disputes">
+            <div class="inner-head"><button type="button" class="back-btn" data-back="main" aria-label="Back">←</button><h2>Disputes</h2></div>
+            <div class="section">
+              <h3>Open disputes</h3>
+              <p class="section-note" id="disputesCountNote"></p>
+              <div id="disputesList"></div>
+            </div>
+          </div>
+
           <!-- v1.4.19 — Dispute chat = NEW FULL SEPARATE SCREEN (main
                complaint 5 Dec 2026 ~22:40 PKT). Header: "Dispute —
                TD-XXXXXX" + buyer name. ONE message box only (buyer
@@ -1039,12 +1086,13 @@
           </div>
 
           <div class="view" id="view-support">
-            <div class="inner-head"><button type="button" class="back-btn" data-back="chats" aria-label="Back to Chats">←</button><h2>Help Support</h2></div>
+            <div class="inner-head"><button type="button" class="back-btn" data-back="main" aria-label="Back">←</button><h2>Help &amp; Support</h2></div>
             <!-- v1.4.17 — Help & Support is its OWN full inner screen.
-                 v1.4.19 NOTE: the Chats screen no longer links here (user
-                 order 5 Dec 2026 ~23:04 PKT — no Help & Support step in
-                 Chats); this view is kept for help requests + Reports
-                 and needs an entry point decided with him.
+                 v1.4.20: the 5th main-screen box opens it (user order
+                 6 Dec 2026 ~01:34 PKT — the 5th box IS Help & Support).
+                 It is NOT linked from the Chats screen (user order
+                 5 Dec 2026 ~23:04 PKT — no Help & Support step in
+                 Chats). Help requests + Reports live here.
                  Section 1: users ki help requests. Section 2: Reports —
                  system problems / reports (check-expired etc.) arrive here
                  as plain rows, NOT as red boxes on the main screen. -->
@@ -1190,7 +1238,7 @@
         /* v1.4.16: 4 boxes on the main screen, each opens its inner
            screen (back arrow returns to main). No tabs row any more. */
         function showView(name) {
-          ["main", "users", "approval", "chats", "deals", "support", "dispute-chat", "direct-chat", "seller-chat"].forEach(function (v) {
+          ["main", "users", "approval", "chats", "deals", "support", "disputes", "dispute-chat", "direct-chat", "seller-chat"].forEach(function (v) {
             var el = document.getElementById("view-" + v);
             if (el) el.classList.toggle("show", v === name);
           });
@@ -1203,9 +1251,10 @@
           /* v1.4.19 — leaving a chat view clears its "open" state, so a
              later loadPanel refresh never re-opens a chat the admin
              already went back from. */
-          if (name === "chats" || name === "main") { openDisputeDealId = null; openDispute = null; openDirectUserId = null; openSellerUserId = null; openSellerDealCode = null; openSellerName = null; }
+          if (name === "chats" || name === "main" || name === "disputes") { openDisputeDealId = null; openDispute = null; openDirectUserId = null; openSellerUserId = null; openSellerDealCode = null; openSellerName = null; }
           else if (name === "dispute-chat") { openSellerUserId = null; openSellerDealCode = null; openSellerName = null; }
           if (name === "chats") renderInboxSections();
+          if (name === "disputes") renderDisputesList();
           if (name === "approval") refreshApprovalLists();
           if (name === "deals") renderDeals(cacheDeals, dealsViewList);
           if (name === "users") renderUsersView(cacheUsers);
@@ -1215,6 +1264,8 @@
         document.getElementById("boxApproval").addEventListener("click", function () { showView("approval"); });
         document.getElementById("boxChats").addEventListener("click", function () { showView("chats"); });
         document.getElementById("boxDeals").addEventListener("click", function () { showView("deals"); });
+        document.getElementById("boxSupport").addEventListener("click", function () { showView("support"); });
+        document.getElementById("boxDisputes").addEventListener("click", function () { showView("disputes"); });
         document.querySelectorAll("[data-back]").forEach(function (b) {
           b.addEventListener("click", function () {
             var dest = b.getAttribute("data-back");
@@ -1718,6 +1769,44 @@
             if (d && (d.status === "buyer-confirmed" || d.status === "cancel-requested" || d.status === "channel-returned")) n++;
           });
           el.textContent = String(n);
+          setBoxBadge("badgeApproval", n);
+        }
+        /* v1.4.20 — main-screen badges (approved demo 6 Dec 2026):
+           small red badge top-right of a box, shown ONLY when the
+           count is > 0. Approval = pending approvals + release/refund
+           rows (same count as the Approval box number). Help & Support
+           = open help requests + reports (Reports rows). Disputes =
+           open disputes. All counts come from the live caches fed by
+           the server — never hardcoded. */
+        function setBoxBadge(id, n) {
+          var el = document.getElementById(id);
+          if (!el) return;
+          if (typeof n === "number" && isFinite(n) && n > 0) {
+            el.style.display = "flex";
+            el.textContent = String(n);
+          } else {
+            el.style.display = "none";
+            el.textContent = "";
+          }
+        }
+        function updateMainBadges() {
+          updateApprovalCount();
+          var openReq = (cacheSupportRequests || []).filter(function (x) { return x && x.status === "open"; }).length;
+          var reportsN = (cacheProblems || []).length;
+          var supportN = openReq + reportsN;
+          setBoxBadge("badgeSupport", supportN);
+          var cs = document.getElementById("countSupport");
+          if (cs) cs.textContent = String(supportN);
+          var dispN = (cacheDisputes || []).length;
+          setBoxBadge("badgeDisputes", dispN);
+          var cd = document.getElementById("countDisputes");
+          if (cd) cd.textContent = String(dispN);
+        }
+        function setSupportCache(requests) {
+          cacheSupportRequests = Array.isArray(requests) ? requests : [];
+          var openCount = cacheSupportRequests.filter(function (x) { return x && x.status === "open"; }).length;
+          if (supportOpenCount) supportOpenCount.textContent = openCount + " open request" + (openCount === 1 ? "" : "s");
+          updateMainBadges();
         }
         /* v1.4.18 — RELEASE CARD (moved inside the Approval detail):
            appears in the SAME detail screen after Approve. The seller's
@@ -1964,7 +2053,7 @@
         }
         function currentView() {
           var found = "main";
-          ["main", "users", "approval", "chats", "deals", "support"].forEach(function (v) {
+          ["main", "users", "approval", "chats", "deals", "support", "disputes"].forEach(function (v) {
             var el = document.getElementById("view-" + v);
             if (el && el.classList.contains("show")) found = v;
           });
@@ -1978,7 +2067,8 @@
             postJson("/api/adminlist", { ownerPin: ownerPin }),
             postJson("/api/adminapprovals", { ownerPin: ownerPin }),
             postJson("/api/admindirectchats", { ownerPin: ownerPin }),
-            postJson("/api/admindisputes", { ownerPin: ownerPin })
+            postJson("/api/admindisputes", { ownerPin: ownerPin }),
+            postJson("/api/adminsupportrequests", { ownerPin: ownerPin })
           ]).then(function (results) {
             var list = results[0], appr = results[1];
             if (list && list.ok && list.data) {
@@ -1992,12 +2082,16 @@
             if (dc && dc.ok && dc.data && Array.isArray(dc.data.chats)) cacheDirectChats = dc.data.chats;
             var dp = results[3];
             if (dp && dp.ok && dp.data && Array.isArray(dp.data.disputes)) cacheDisputes = dp.data.disputes;
+            var sup = results[4];
+            if (sup && sup.ok && sup.data && Array.isArray(sup.data.requests)) setSupportCache(sup.data.requests);
             var cur = currentView();
             if (cur === "approval") refreshApprovalLists();
             else if (cur === "deals") renderDeals(cacheDeals, dealsViewList);
             else if (cur === "users") renderUsersView(cacheUsers);
             else if (cur === "chats") renderInboxSections();
-            updateApprovalCount();
+            else if (cur === "disputes") renderDisputesList();
+            else if (cur === "support" && !openSupportRequestId) renderSupport(cacheSupportRequests);
+            updateMainBadges();
           }).catch(function () {});
         }
 
@@ -2186,12 +2280,77 @@
             chev.textContent = "›";
             right.appendChild(chev);
             item.appendChild(av); item.appendChild(body); item.appendChild(right);
-            item.addEventListener("click", function () { openDisputeChat(x); });
+            item.addEventListener("click", function () { openDisputeChat(x, "chats"); });
             inboxDisputesList.appendChild(item);
           });
         }
 
-        function openDisputeChat(dealOrRow) {
+        /* v1.4.20 — Disputes list screen (6th box). The header count
+           is taken from the SAME array as the rows, so the count and
+           the rows can never disagree. Each row: Deal TD-XXXXXX (TD
+           code, never the hex id), buyer name, seller name, amount,
+           red Disputed pill, "Chat" option. Tap opens the EXISTING
+           dispute chat screen (openDisputeChat) — no second screen. */
+        function renderDisputesList() {
+          var host = document.getElementById("disputesList");
+          var note = document.getElementById("disputesCountNote");
+          if (!host) return;
+          var list = Array.isArray(cacheDisputes) ? cacheDisputes : [];
+          if (note) note.textContent = list.length === 0
+            ? "Koi open dispute nahi hai."
+            : list.length + " open dispute" + (list.length === 1 ? "" : "s") + " — kisi row par tap karein, chat khulegi.";
+          host.innerHTML = "";
+          if (!list.length) {
+            var empty = document.createElement("div");
+            empty.className = "empty";
+            empty.textContent = "No open disputes right now.";
+            host.appendChild(empty);
+            return;
+          }
+          list.forEach(function (x) {
+            if (!x || typeof x !== "object") return;
+            var item = document.createElement("button");
+            item.type = "button";
+            item.className = "direct-item" + (openDisputeDealId === x.dealId ? " active" : "");
+            var av = document.createElement("span");
+            av.className = "avatar";
+            av.textContent = avatarInitial(x.buyer && x.buyer.fullName ? x.buyer.fullName : "B");
+            var body = document.createElement("span");
+            body.className = "c-body";
+            var title = document.createElement("div");
+            title.className = "c-title";
+            var code = (x.dealCode && String(x.dealCode).indexOf("TD-") === 0) ? x.dealCode : null;
+            title.appendChild(document.createTextNode(code ? "Deal " + code : "Dispute"));
+            var pill = document.createElement("span");
+            pill.className = "deal-status st-disputed";
+            pill.textContent = "Disputed";
+            title.appendChild(document.createTextNode(" "));
+            title.appendChild(pill);
+            var sub = document.createElement("div");
+            sub.className = "c-sub";
+            var buyerName = x.buyer && x.buyer.fullName ? x.buyer.fullName : "Buyer";
+            var sellerName = x.seller && x.seller.fullName ? x.seller.fullName : "Seller";
+            sub.textContent = buyerName + "  •  " + sellerName +
+              (x.price != null ? "  •  " + fmtAmt(x.price, x.currency || "Rs.") : "") +
+              (x.disputeReason ? "  •  " + x.disputeReason : "");
+            body.appendChild(title); body.appendChild(sub);
+            var right = document.createElement("span");
+            right.className = "c-right";
+            var chatLbl = document.createElement("span");
+            chatLbl.className = "chat-opt";
+            chatLbl.textContent = "Chat";
+            right.appendChild(chatLbl);
+            var chev = document.createElement("span");
+            chev.className = "row-chev";
+            chev.textContent = "›";
+            right.appendChild(chev);
+            item.appendChild(av); item.appendChild(body); item.appendChild(right);
+            item.addEventListener("click", function () { openDisputeChat(x, "disputes"); });
+            host.appendChild(item);
+          });
+        }
+
+        function openDisputeChat(dealOrRow, fromView) {
           if (!ownerPin) {
             clearMessages();
             show(errorMsg, "Please enter the Owner PIN first.");
@@ -2203,6 +2362,13 @@
           if (!row) return;
           openDisputeDealId = row.dealId;
           openDispute = row;
+          /* v1.4.20 — the dispute chat is reused from two places: the
+             Disputes box list ("disputes") and Chats → Inbox
+             ("chats"). Back goes to where the admin came from. */
+          if (fromView) {
+            var backBtn = document.querySelector('#view-dispute-chat .back-btn');
+            if (backBtn) backBtn.setAttribute("data-back", fromView);
+          }
           var code = (row.dealCode && String(row.dealCode).indexOf("TD-") === 0) ? row.dealCode : null;
           disputeChatTitle.textContent = code ? "Dispute — " + code : "Dispute chat";
           var buyerName = row.buyer && row.buyer.fullName ? row.buyer.fullName : "Buyer";
@@ -2629,6 +2795,7 @@
           cacheProblems = Array.isArray(problems) ? problems : [];
           problemsDown = !!down;
           renderReports();
+          updateMainBadges();
         }
         function renderReports() {
           var host = document.getElementById("reportsList");
@@ -2753,9 +2920,7 @@
           if (!ownerPin) return;
           postJson("/api/adminsupportrequests", { ownerPin: ownerPin }).then(function (r) {
             if (!r.ok || !r.data || !r.data.ok) return;
-            cacheSupportRequests = r.data.requests || [];
-            var openCount = typeof r.data.openCount === "number" ? r.data.openCount : cacheSupportRequests.filter(function (x) { return x.status === "open"; }).length;
-            supportOpenCount.textContent = openCount + " open request" + (openCount === 1 ? "" : "s");
+            setSupportCache(r.data.requests || []);
             renderSupport(cacheSupportRequests);
           }).catch(function () {});
         }
@@ -2881,7 +3046,8 @@
                 postJson("/api/adminapprovals", { ownerPin: ownerPin }),
                 postJson("/api/admindisputes", { ownerPin: ownerPin }),
                 postJson("/api/admindirectchats", { ownerPin: ownerPin }),
-                postJson("/api/adminproblems", { ownerPin: ownerPin })
+                postJson("/api/adminproblems", { ownerPin: ownerPin }),
+                postJson("/api/adminsupportrequests", { ownerPin: ownerPin })
               ]);
             })
             .then(function (results) {
@@ -2892,6 +3058,7 @@
               var disputesRes = results[3];
               var directRes = results[4];
               var problemsRes = results[5];
+              var supportRes = results[6];
 
               if (stats.status === 404 || list.status === 404) {
                 showUnreachable();
@@ -2955,6 +3122,7 @@
                 cacheDeals = deals || [];
                 cacheDealsByUser = (list.data && Array.isArray(list.data.dealsByUser)) ? list.data.dealsByUser : [];
                 cacheDirectChats = (directRes && directRes.ok && directRes.data && Array.isArray(directRes.data.chats)) ? directRes.data.chats : [];
+                if (supportRes && supportRes.ok && supportRes.data && Array.isArray(supportRes.data.requests)) setSupportCache(supportRes.data.requests);
                 renderInboxSections();
                 renderUsersView(cacheUsers);
                 renderDeals(cacheDeals, dealsViewList);
@@ -2968,6 +3136,7 @@
                   setProblems(null, true);
                 }
                 updateApprovalCount();
+                updateMainBadges();
                 startProblemPolling();
                 if (openDisputeDealId) openDisputeChat(openDisputeDealId);
                 else if (openDirectUserId) openDirectChat(openDirectUserId);
