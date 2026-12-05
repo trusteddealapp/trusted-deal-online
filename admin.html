@@ -668,6 +668,7 @@
             <button class="tab-btn" id="tabDeals" type="button">Deals</button>
             <button class="tab-btn" id="tabListings" type="button">Listings</button>
             <button class="tab-btn" id="tabUsers" type="button">Users</button>
+            <button class="tab-btn" id="tabSupport" type="button">Help &amp; Support</button>
           </div>
 
           <div class="view show" id="view-overview">
@@ -767,6 +768,29 @@
               <p class="section-note">Kisi user par tap karein — profile khulegi, Chat with user aur Block user dono wahan hain. Blocked user deal nahi bana sakta aur message nahi bhej sakta.</p>
               <div id="usersViewList"></div>
               <div id="userDetailBox" style="display:none"></div>
+            </div>
+          </div>
+
+          <!-- v1.4.15: Help & Support inbox — users ki help requests -->
+          <div class="view" id="view-support">
+            <div class="section">
+              <h3>Help &amp; Support</h3>
+              <p class="section-note">Users ki help requests — naam, topic, time aur status. Kisi request par tap karein, poori chat dekhein aur wahin se jawab bhejein. Open count sirf Open requests ka hai (Replied open nahi hai).</p>
+              <p class="section-note" id="supportOpenCount"></p>
+              <div id="supportList"></div>
+              <div id="supportThreadBox" style="display:none">
+                <div class="chat-head"><span id="supportThreadTitle">Support chat</span><span class="deal-status" id="supportThreadStatus"></span></div>
+                <div id="supportMessages" class="chat-messages"></div>
+                <div class="chat-input-row">
+                  <input id="supportReplyInput" type="text" placeholder="Reply to user…" autocomplete="off" />
+                  <button class="btn-open btn-send" id="supportSendBtn" type="button">Send</button>
+                </div>
+                <div class="deal-actions">
+                  <button class="btn-open" id="supportResolveBtn" type="button">Mark Resolved</button>
+                  <button class="btn-open" id="supportBackBtn" type="button">← Back to Help &amp; Support</button>
+                </div>
+                <div class="deal-result" id="supportThreadResult" aria-live="polite"></div>
+              </div>
             </div>
           </div>
         </div>
@@ -874,16 +898,16 @@
 
         function showView(name) {
           closeDirectChat();
-          ["overview", "chats", "inbox", "deals", "listings", "users"].forEach(function (v) {
+          ["overview", "chats", "inbox", "deals", "listings", "users", "support"].forEach(function (v) {
             var el = document.getElementById("view-" + v);
             if (el) el.classList.toggle("show", v === name);
             var tab = document.getElementById("tab" + v.charAt(0).toUpperCase() + v.slice(1));
             if (tab) tab.classList.toggle("active", v === name);
           });
         }
-        ["overview", "chats", "inbox", "deals", "listings", "users"].forEach(function (v) {
+        ["overview", "chats", "inbox", "deals", "listings", "users", "support"].forEach(function (v) {
           var tab = document.getElementById("tab" + v.charAt(0).toUpperCase() + v.slice(1));
-          if (tab) tab.addEventListener("click", function () { showView(v); });
+          if (tab) tab.addEventListener("click", function () { showView(v); if (v === "support") loadSupport(); });
         });
 
         function avatarInitial(name) { return (name || "?").trim().charAt(0).toUpperCase() || "?"; }
@@ -1840,8 +1864,173 @@
             pollProblems();
             var inboxView = document.getElementById("view-inbox");
             if (inboxView && inboxView.classList.contains("show") && !openInboxDealId) loadInboxThreads();
+            var supportView = document.getElementById("view-support");
+            if (supportView && supportView.classList.contains("show") && !openSupportRequestId) loadSupport();
           }, 10000);
         }
+        /* ---------- v1.4.15: Help & Support inbox ----------
+           Users send help requests from Profile → Help & Support; they
+           land here with name, topic, time and Open/Replied status.
+           Open is counted from status === 'open' only (a Replied request
+           is NOT open). Tap a request to open the full thread and reply. */
+        var supportList = document.getElementById("supportList");
+        var supportThreadBox = document.getElementById("supportThreadBox");
+        var supportThreadTitle = document.getElementById("supportThreadTitle");
+        var supportThreadStatus = document.getElementById("supportThreadStatus");
+        var supportMessages = document.getElementById("supportMessages");
+        var supportReplyInput = document.getElementById("supportReplyInput");
+        var supportSendBtn = document.getElementById("supportSendBtn");
+        var supportResolveBtn = document.getElementById("supportResolveBtn");
+        var supportBackBtn = document.getElementById("supportBackBtn");
+        var supportThreadResult = document.getElementById("supportThreadResult");
+        var supportOpenCount = document.getElementById("supportOpenCount");
+        var openSupportRequestId = null;
+        var cacheSupportRequests = [];
+
+        function supportTimeAgo(ts) {
+          var s = Math.floor((Date.now() - ts) / 1000);
+          if (s < 60) return "just now";
+          var m = Math.floor(s / 60); if (m < 60) return m + "m ago";
+          var h = Math.floor(m / 60); if (h < 24) return h + "h ago";
+          return Math.floor(h / 24) + "d ago";
+        }
+        function renderSupport(requests) {
+          supportList.innerHTML = "";
+          if (!Array.isArray(requests) || requests.length === 0) {
+            var empty = document.createElement("div");
+            empty.className = "empty";
+            empty.textContent = "No help requests yet.";
+            supportList.appendChild(empty);
+            return;
+          }
+          requests.forEach(function (x) {
+            if (!x || typeof x !== "object") return;
+            var item = document.createElement("button");
+            item.type = "button";
+            item.className = "chat-item" + (openSupportRequestId === x.id ? " active" : "");
+            var title = document.createElement("div");
+            title.className = "c-title";
+            var nm = (x.user && (x.user.fullName || x.user.email)) || "User";
+            title.textContent = nm + " — " + (x.topic || "Support");
+            var sub = document.createElement("div");
+            sub.className = "c-sub";
+            var st = x.status === "resolved" ? "Resolved" : (x.status === "replied" ? "Replied" : "Open");
+            sub.textContent = st + " • " + supportTimeAgo(x.updatedAt || x.createdAt) +
+              (x.lastMessage && x.lastMessage.text ? "  •  Last: " + x.lastMessage.text : "");
+            item.appendChild(title);
+            item.appendChild(sub);
+            item.addEventListener("click", function () { openSupportThread(x.id); });
+            supportList.appendChild(item);
+          });
+        }
+        function loadSupport() {
+          if (!ownerPin) return;
+          postJson("/api/adminsupportrequests", { ownerPin: ownerPin }).then(function (r) {
+            if (!r.ok || !r.data || !r.data.ok) return;
+            cacheSupportRequests = r.data.requests || [];
+            var openCount = typeof r.data.openCount === "number" ? r.data.openCount : cacheSupportRequests.filter(function (x) { return x.status === "open"; }).length;
+            supportOpenCount.textContent = openCount + " open request" + (openCount === 1 ? "" : "s");
+            renderSupport(cacheSupportRequests);
+          }).catch(function () {});
+        }
+        function renderSupportMessages(messages) {
+          supportMessages.innerHTML = "";
+          if (!messages || !messages.length) {
+            var empty = document.createElement("div");
+            empty.className = "empty";
+            empty.textContent = "No messages in this thread yet.";
+            supportMessages.appendChild(empty);
+            return;
+          }
+          messages.forEach(function (m) {
+            var div = document.createElement("div");
+            var who = m.senderLabel === "admin" ? "Admin" : (m.senderName || "User");
+            div.className = "chat-msg m-" + (m.senderLabel || "user");
+            var whoEl = document.createElement("span");
+            whoEl.className = "m-who";
+            whoEl.textContent = who;
+            div.appendChild(whoEl);
+            div.appendChild(document.createTextNode(m.text || ""));
+            supportMessages.appendChild(div);
+          });
+          supportMessages.scrollTop = supportMessages.scrollHeight;
+        }
+        function openSupportThread(id) {
+          if (!ownerPin) { clearMessages(); show(errorMsg, "Please enter the Owner PIN first."); return; }
+          openSupportRequestId = id;
+          supportThreadBox.style.display = "block";
+          supportThreadResult.className = "deal-result";
+          supportThreadResult.textContent = "";
+          postJson("/api/adminsupportmessages", { ownerPin: ownerPin, requestId: id }).then(function (r) {
+            if (!r.ok || !r.data || !r.data.ok) {
+              supportMessages.innerHTML = "";
+              var m = r.data && (r.data.error || r.data.message);
+              supportThreadResult.className = "deal-result show err";
+              supportThreadResult.textContent = m ? String(m) : REACH_ERROR;
+              return;
+            }
+            var req = r.data.request || {};
+            var nm = (req.user && (req.user.fullName || req.user.email)) || "User";
+            supportThreadTitle.textContent = nm + " — " + (req.topic || "Support");
+            supportThreadStatus.textContent = req.status === "resolved" ? "Resolved" : (req.status === "replied" ? "Replied" : "Open");
+            supportResolveBtn.textContent = req.status === "resolved" ? "Reopen Request" : "Mark Resolved";
+            renderSupportMessages(r.data.messages || []);
+            renderSupport(cacheSupportRequests);
+          }).catch(function () {
+            supportThreadResult.className = "deal-result show err";
+            supportThreadResult.textContent = REACH_ERROR;
+          });
+        }
+        function closeSupportThread() {
+          supportThreadBox.style.display = "none";
+          openSupportRequestId = null;
+          renderSupport(cacheSupportRequests);
+        }
+        supportSendBtn.addEventListener("click", function () {
+          var text = (supportReplyInput.value || "").trim();
+          if (!text || !openSupportRequestId) return;
+          supportSendBtn.disabled = true;
+          postJson("/api/adminsendsupport", { ownerPin: ownerPin, requestId: openSupportRequestId, text: text }).then(function (r) {
+            supportSendBtn.disabled = false;
+            if (!r.ok || !r.data || !r.data.ok) {
+              var m = r.data && (r.data.error || r.data.message);
+              supportThreadResult.className = "deal-result show err";
+              supportThreadResult.textContent = m ? String(m) : REACH_ERROR;
+              return;
+            }
+            supportReplyInput.value = "";
+            supportThreadResult.className = "deal-result show ok";
+            supportThreadResult.textContent = "Reply sent.";
+            openSupportThread(openSupportRequestId);
+            loadSupport();
+          }).catch(function () {
+            supportSendBtn.disabled = false;
+            supportThreadResult.className = "deal-result show err";
+            supportThreadResult.textContent = REACH_ERROR;
+          });
+        });
+        supportResolveBtn.addEventListener("click", function () {
+          if (!openSupportRequestId) return;
+          var req = cacheSupportRequests.find(function (x) { return x.id === openSupportRequestId; });
+          var toResolved = !(req && req.status === "resolved");
+          postJson("/api/adminresolvesupport", { ownerPin: ownerPin, requestId: openSupportRequestId, resolved: toResolved }).then(function (r) {
+            if (!r.ok || !r.data || !r.data.ok) {
+              var m = r.data && (r.data.error || r.data.message);
+              supportThreadResult.className = "deal-result show err";
+              supportThreadResult.textContent = m ? String(m) : REACH_ERROR;
+              return;
+            }
+            supportThreadResult.className = "deal-result show ok";
+            supportThreadResult.textContent = toResolved ? "Request marked resolved." : "Request reopened.";
+            loadSupport();
+            openSupportThread(openSupportRequestId);
+          }).catch(function () {
+            supportThreadResult.className = "deal-result show err";
+            supportThreadResult.textContent = REACH_ERROR;
+          });
+        });
+        supportBackBtn.addEventListener("click", closeSupportThread);
+
         /* ---------- v1.4.9 Inbox: approval threads ---------- */
         function inboxMetaParts(d) {
           var parts = [];
