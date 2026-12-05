@@ -1,0 +1,1086 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>Trusted Deal — Admin Panel</title>
+    <style>
+      button, [role="button"], select, summary, input:not([type="checkbox"], [type="radio"]) { min-height: 2.75rem; }
+
+      :root {
+        --purple: #6d28d9;
+        --purple-dark: #5b21b6;
+        --purple-soft: #ede9fe;
+        --purple-faint: #f5f3ff;
+        --ink: #1e1b2e;
+        --muted: #6b6580;
+        --line: #ddd6fe;
+        --card: #ffffff;
+        --page: #f5f3ff;
+        --red: #b91c1c;
+        --red-bg: #fef2f2;
+        --amber-ink: #92400e;
+        --amber-bg: #fffbeb;
+        --amber-line: #fde68a;
+        --green: #047857;
+        --green-bg: #ecfdf5;
+        --shadow: 0 10px 34px rgba(109, 40, 217, 0.13);
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --purple: #8b5cf6;
+          --purple-dark: #7c3aed;
+          --purple-soft: #2e1065;
+          --purple-faint: #1e1b2e;
+          --ink: #f5f3ff;
+          --muted: #a8a3c0;
+          --line: #4c1d95;
+          --card: #221d33;
+          --page: #16121f;
+          --red: #fca5a5;
+          --red-bg: #2a1414;
+          --amber-ink: #fcd34d;
+          --amber-bg: #2a2110;
+          --amber-line: #78580f;
+          --green: #6ee7b7;
+          --green-bg: #0d2a20;
+          --shadow: 0 10px 34px rgba(0,0,0,0.45);
+        }
+      }
+
+      * { box-sizing: border-box; }
+      html, body { margin: 0; padding: 0; }
+      body {
+        font-family: "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif;
+        background: var(--page);
+        color: var(--ink);
+        -webkit-font-smoothing: antialiased;
+      }
+
+      .wrap {
+        max-width: 720px;
+        margin: 0 auto;
+        padding: 28px 16px 56px;
+      }
+
+      .card {
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 20px;
+        box-shadow: var(--shadow);
+        padding: 32px 26px 28px;
+      }
+
+      .shield {
+        display: flex;
+        justify-content: center;
+        margin-bottom: 14px;
+      }
+      .shield svg { width: 76px; height: 76px; display: block; }
+
+      h1 {
+        margin: 0;
+        text-align: center;
+        font-size: 1.65rem;
+        line-height: 1.2;
+        font-weight: 800;
+        letter-spacing: -0.01em;
+      }
+      .subtitle {
+        margin: 8px 0 0;
+        text-align: center;
+        color: var(--muted);
+        font-size: 1.02rem;
+      }
+
+      .pin-block { margin-top: 28px; }
+      .pin-block label {
+        display: block;
+        font-weight: 700;
+        font-size: 1.05rem;
+        margin-bottom: 10px;
+      }
+      .pin-block input {
+        width: 100%;
+        font-size: 1.1rem;
+        padding: 12px 14px;
+        border: 2px solid var(--line);
+        border-radius: 12px;
+        background: var(--purple-faint);
+        color: var(--ink);
+        outline: none;
+      }
+      .pin-block input:focus {
+        border-color: var(--purple);
+        background: var(--card);
+      }
+
+      .btn-open {
+        width: 100%;
+        margin-top: 20px;
+        border: 0;
+        border-radius: 12px;
+        background: var(--purple);
+        color: #fff;
+        font-size: 1.12rem;
+        font-weight: 700;
+        padding: 13px 16px;
+        cursor: pointer;
+      }
+      .btn-open:hover { background: var(--purple-dark); }
+      .btn-open:disabled { opacity: 0.6; cursor: wait; }
+
+      .msg {
+        display: none;
+        margin-top: 18px;
+        border-radius: 12px;
+        padding: 13px 15px;
+        font-size: 0.98rem;
+        line-height: 1.45;
+      }
+      .msg.show { display: block; }
+      .msg-error {
+        color: var(--red);
+        background: var(--red-bg);
+        text-align: center;
+        font-weight: 600;
+      }
+      .msg-notice {
+        color: var(--amber-ink);
+        background: var(--amber-bg);
+        border: 1px solid var(--amber-line);
+      }
+      .msg-ok {
+        color: var(--green);
+        background: var(--green-bg);
+        text-align: center;
+        font-weight: 600;
+      }
+      .msg-info {
+        color: var(--muted);
+        text-align: center;
+      }
+
+      /* Dashboard */
+      #dashboard { display: none; margin-top: 22px; }
+      #dashboard.show { display: block; }
+
+      .dash-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        flex-wrap: wrap;
+        margin-bottom: 14px;
+      }
+      .dash-head h2 { margin: 0; font-size: 1.25rem; font-weight: 800; }
+      .btn-refresh {
+        border: 2px solid var(--purple);
+        background: transparent;
+        color: var(--purple);
+        font-weight: 700;
+        font-size: 0.95rem;
+        border-radius: 10px;
+        padding: 8px 16px;
+        cursor: pointer;
+        min-height: 2.75rem;
+      }
+      .btn-refresh:hover { background: var(--purple-soft); }
+      .btn-refresh:disabled { opacity: 0.6; cursor: wait; }
+
+      .counts {
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        gap: 12px;
+      }
+      @media (min-width: 560px) {
+        .counts { grid-template-columns: repeat(4, 1fr); }
+      }
+      .count-box {
+        background: var(--purple-faint);
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        padding: 16px 12px;
+        text-align: center;
+      }
+      .count-box .num {
+        font-size: 1.7rem;
+        font-weight: 800;
+        color: var(--purple);
+        line-height: 1.1;
+      }
+      .count-box .lbl {
+        margin-top: 4px;
+        font-size: 0.88rem;
+        color: var(--muted);
+        font-weight: 600;
+        text-transform: capitalize;
+      }
+
+      .section { margin-top: 26px; }
+      .section h3 {
+        margin: 0 0 12px;
+        font-size: 1.12rem;
+        font-weight: 800;
+      }
+      .empty {
+        color: var(--muted);
+        background: var(--purple-faint);
+        border: 1px dashed var(--line);
+        border-radius: 12px;
+        padding: 16px;
+        text-align: center;
+        font-size: 0.97rem;
+        line-height: 1.45;
+      }
+
+      .user-row {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        padding: 12px 14px;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        margin-bottom: 10px;
+        background: var(--card);
+        word-break: break-word;
+      }
+      .user-row .u-name { font-weight: 700; font-size: 1rem; }
+      .user-row .u-email { color: var(--muted); font-size: 0.93rem; }
+
+      .deal-card {
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        padding: 16px;
+        margin-bottom: 14px;
+        background: var(--card);
+      }
+      .deal-title { font-weight: 800; font-size: 1.03rem; margin: 0 0 6px; word-break: break-word; }
+      .deal-meta { color: var(--muted); font-size: 0.93rem; line-height: 1.55; margin: 0; word-break: break-word; }
+      .deal-meta strong { color: var(--ink); font-weight: 600; }
+      .deal-status {
+        display: inline-block;
+        margin-top: 8px;
+        background: var(--purple-soft);
+        color: var(--purple);
+        font-size: 0.82rem;
+        font-weight: 700;
+        border-radius: 999px;
+        padding: 4px 11px;
+      }
+      .deal-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        margin-top: 14px;
+      }
+      .deal-actions button {
+        flex: 1 1 150px;
+        border-radius: 10px;
+        font-weight: 700;
+        font-size: 0.95rem;
+        padding: 10px 12px;
+        cursor: pointer;
+        min-height: 2.75rem;
+      }
+      .deal-actions button:disabled { opacity: 0.55; cursor: wait; }
+      .btn-confirm {
+        background: var(--purple);
+        color: #fff;
+        border: 0;
+      }
+      .btn-confirm:hover { background: var(--purple-dark); }
+      .btn-release {
+        background: transparent;
+        color: var(--green);
+        border: 2px solid var(--green);
+      }
+      .btn-refund {
+        background: transparent;
+        color: var(--red);
+        border: 2px solid var(--red);
+      }
+      .section-note {
+        margin: -4px 0 12px;
+        color: var(--muted);
+        font-size: 0.93rem;
+        line-height: 1.5;
+      }
+      .btn-approve {
+        background: var(--green);
+        color: #fff;
+        border: 0;
+      }
+      .btn-reject {
+        background: transparent;
+        color: var(--red);
+        border: 2px solid var(--red);
+      }
+      .chat-item {
+        width: 100%;
+        text-align: left;
+        display: block;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        padding: 12px 14px;
+        margin-bottom: 10px;
+        background: var(--card);
+        color: var(--ink);
+        cursor: pointer;
+        font-size: 0.97rem;
+        line-height: 1.5;
+      }
+      .chat-item:hover { border-color: var(--purple); }
+      .chat-item.active { border: 2px solid var(--purple); }
+      .chat-item .c-title { font-weight: 800; }
+      .chat-item .c-sub { color: var(--muted); font-size: 0.9rem; }
+      .chat-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        flex-wrap: wrap;
+        font-weight: 800;
+        margin: 14px 0 10px;
+      }
+      .chat-messages {
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        padding: 12px;
+        max-height: 320px;
+        overflow-y: auto;
+        background: var(--purple-faint);
+      }
+      .chat-msg {
+        max-width: 85%;
+        border-radius: 12px;
+        padding: 9px 12px;
+        margin-bottom: 8px;
+        font-size: 0.95rem;
+        line-height: 1.45;
+        word-break: break-word;
+      }
+      .chat-msg .m-who { font-size: 0.8rem; font-weight: 700; opacity: 0.75; display: block; margin-bottom: 2px; }
+      .chat-msg.m-admin { background: var(--purple); color: #fff; margin-left: auto; }
+      .chat-msg.m-buyer { background: var(--card); border: 1px solid var(--line); }
+      .chat-msg.m-seller { background: var(--card); border: 1px solid var(--line); }
+      .chat-msg.m-system { background: transparent; border: 1px dashed var(--line); color: var(--muted); font-size: 0.88rem; max-width: 100%; text-align: center; }
+      .chat-msg .m-att { display: block; margin-top: 6px; font-size: 0.86rem; font-weight: 700; }
+      .chat-input-row { display: flex; gap: 10px; margin-top: 12px; }
+      .chat-input-row input {
+        flex: 1;
+        font-size: 1rem;
+        padding: 10px 14px;
+        border: 2px solid var(--line);
+        border-radius: 12px;
+        background: var(--purple-faint);
+        color: var(--ink);
+        outline: none;
+      }
+      .chat-input-row input:focus { border-color: var(--purple); background: var(--card); }
+      .btn-send { width: auto; margin-top: 0; padding: 10px 20px; }
+
+      .deal-result {
+        display: none;
+        margin-top: 12px;
+        font-size: 0.93rem;
+        line-height: 1.45;
+        border-radius: 10px;
+        padding: 10px 12px;
+      }
+      .deal-result.show { display: block; }
+      .deal-result.ok { color: var(--green); background: var(--green-bg); }
+      .deal-result.err { color: var(--red); background: var(--red-bg); }
+    </style>
+  </head>
+  <body>
+    <main class="wrap">
+      <section class="card" aria-label="Trusted Deal Admin Panel">
+        <div class="shield" aria-hidden="true">
+          <svg viewBox="0 0 64 64" role="img" aria-label="Purple shield with checkmark">
+            <path d="M32 3 9 11v19c0 14.5 9.4 25.4 23 31 13.6-5.6 23-16.5 23-31V11L32 3z" fill="#6d28d9"/>
+            <path d="M21.5 32.5 28.5 39.5 43 24" fill="none" stroke="#ffffff" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </div>
+
+        <h1>Trusted Deal — Admin Panel</h1>
+        <p class="subtitle">Owner access only</p>
+
+        <form class="pin-block" id="pinForm" autocomplete="off">
+          <label for="pinInput">Enter Owner PIN</label>
+          <input id="pinInput" type="password" inputmode="numeric" autocomplete="off" aria-describedby="statusArea" />
+          <button class="btn-open" id="openBtn" type="submit">Open</button>
+        </form>
+
+        <div id="statusArea" aria-live="polite">
+          <p class="msg msg-error" id="errorMsg" role="alert"></p>
+          <p class="msg msg-notice" id="noticeMsg"></p>
+          <p class="msg msg-ok" id="okMsg"></p>
+          <p class="msg msg-info" id="infoMsg"></p>
+        </div>
+
+        <div id="dashboard">
+          <div class="dash-head">
+            <h2>Overview</h2>
+            <button class="btn-refresh" id="refreshBtn" type="button">Refresh</button>
+          </div>
+
+          <div class="counts" id="countsGrid">
+            <div class="count-box"><div class="num" id="countUsers">–</div><div class="lbl">Users</div></div>
+            <div class="count-box"><div class="num" id="countListings">–</div><div class="lbl">Listings</div></div>
+            <div class="count-box"><div class="num" id="countChats">–</div><div class="lbl">Chats</div></div>
+            <div class="count-box"><div class="num" id="countDeals">–</div><div class="lbl">Deals</div></div>
+          </div>
+
+          <div class="section">
+            <h3>Payment approvals — waiting for you</h3>
+            <p class="section-note">Buyer ne payment bhej di hai. Approve karein to deal start hogi (Pending → Admin Approved). Reject karein to deal wapas negotiating par chali jayegi.</p>
+            <div id="approvalsList"></div>
+          </div>
+
+          <div class="section">
+            <h3>Chats with Admin — disputes</h3>
+            <p class="section-note">Dispute wali chat sirf buyer aur aap ke darmiyan hai (seller is mein nahi). Kisi chat par tap karein, jawab likhein, phir Release ya Refund se faisla karein.</p>
+            <div id="disputesList"></div>
+            <div id="disputeChatBox" style="display:none">
+              <div class="chat-head"><span id="disputeChatTitle">Dispute chat</span><span class="deal-status" id="disputeChatStatus"></span></div>
+              <div id="disputeMessages" class="chat-messages"></div>
+              <div class="chat-input-row">
+                <input id="disputeReplyInput" type="text" placeholder="Type a reply to the buyer…" autocomplete="off" />
+                <button class="btn-open btn-send" id="disputeSendBtn" type="button">Send</button>
+              </div>
+              <div class="deal-actions">
+                <button class="btn-release" id="disputeReleaseBtn" type="button">Release to seller</button>
+                <button class="btn-refund" id="disputeRefundBtn" type="button">Refund to buyer</button>
+              </div>
+              <div class="deal-result" id="disputeChatResult" aria-live="polite"></div>
+            </div>
+          </div>
+
+          <div class="section">
+            <h3>Users</h3>
+            <div id="usersList"></div>
+          </div>
+
+          <div class="section">
+            <h3>Deals</h3>
+            <div id="dealsList"></div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <script>
+      (function () {
+        var SERVER = "https://4mryvqacs1vf-production-w2lmlkbd.us-central1.suga.run";
+        var REACH_ERROR = "Could not reach the server. Check your connection and try again.";
+        var NOT_LIVE_NOTICE = "Admin endpoints are not live yet on the server — they need a server update and redeploy before users and deals can be listed.";
+
+        // The Owner PIN lives only in this variable, in memory, for this
+        // page session. It is never written to any storage.
+        var ownerPin = null;
+
+        var pinForm = document.getElementById("pinForm");
+        var pinInput = document.getElementById("pinInput");
+        var openBtn = document.getElementById("openBtn");
+        var refreshBtn = document.getElementById("refreshBtn");
+        var errorMsg = document.getElementById("errorMsg");
+        var noticeMsg = document.getElementById("noticeMsg");
+        var okMsg = document.getElementById("okMsg");
+        var infoMsg = document.getElementById("infoMsg");
+        var dashboard = document.getElementById("dashboard");
+        var usersList = document.getElementById("usersList");
+        var dealsList = document.getElementById("dealsList");
+        var approvalsList = document.getElementById("approvalsList");
+        var disputesList = document.getElementById("disputesList");
+        var disputeChatBox = document.getElementById("disputeChatBox");
+        var disputeChatTitle = document.getElementById("disputeChatTitle");
+        var disputeChatStatus = document.getElementById("disputeChatStatus");
+        var disputeMessages = document.getElementById("disputeMessages");
+        var disputeReplyInput = document.getElementById("disputeReplyInput");
+        var disputeSendBtn = document.getElementById("disputeSendBtn");
+        var disputeReleaseBtn = document.getElementById("disputeReleaseBtn");
+        var disputeRefundBtn = document.getElementById("disputeRefundBtn");
+        var disputeChatResult = document.getElementById("disputeChatResult");
+        var openDisputeDealId = null;
+
+        function show(el, text) {
+          el.textContent = text;
+          el.classList.add("show");
+        }
+        function hide(el) {
+          el.textContent = "";
+          el.classList.remove("show");
+        }
+        function clearMessages() {
+          hide(errorMsg); hide(noticeMsg); hide(okMsg); hide(infoMsg);
+        }
+        function showUnreachable() {
+          show(errorMsg, REACH_ERROR);
+          show(noticeMsg, NOT_LIVE_NOTICE);
+        }
+
+        function setCounts(data) {
+          if (!data || typeof data !== "object") return;
+          var src = data.counts && typeof data.counts === "object" ? data.counts : data;
+          var map = [
+            ["countUsers", "users"],
+            ["countListings", "listings"],
+            ["countChats", "chats"],
+            ["countDeals", "deals"]
+          ];
+          map.forEach(function (pair) {
+            var v = src[pair[1]];
+            if (typeof v === "number" && isFinite(v)) {
+              document.getElementById(pair[0]).textContent = String(v);
+            } else if (Array.isArray(src[pair[1]])) {
+              document.getElementById(pair[0]).textContent = String(src[pair[1]].length);
+            }
+          });
+        }
+
+        function pickText(obj, keys) {
+          for (var i = 0; i < keys.length; i++) {
+            var v = obj[keys[i]];
+            if (v !== undefined && v !== null && String(v).trim() !== "") return String(v);
+          }
+          return "";
+        }
+
+        function renderUsers(users) {
+          usersList.innerHTML = "";
+          if (!Array.isArray(users) || users.length === 0) {
+            var empty = document.createElement("div");
+            empty.className = "empty";
+            empty.textContent = "No users were returned by the server.";
+            usersList.appendChild(empty);
+            return;
+          }
+          users.forEach(function (u) {
+            if (!u || typeof u !== "object") return;
+            var row = document.createElement("div");
+            row.className = "user-row";
+            var name = document.createElement("span");
+            name.className = "u-name";
+            name.textContent = pickText(u, ["name", "fullName", "displayName", "username"]) || "—";
+            var email = document.createElement("span");
+            email.className = "u-email";
+            email.textContent = pickText(u, ["email", "emailAddress"]) || "—";
+            row.appendChild(name);
+            row.appendChild(email);
+            usersList.appendChild(row);
+          });
+        }
+
+        function dealIdOf(d) {
+          return pickText(d, ["id", "_id", "dealId"]);
+        }
+
+        function renderDeals(deals) {
+          dealsList.innerHTML = "";
+          if (!Array.isArray(deals) || deals.length === 0) {
+            var empty = document.createElement("div");
+            empty.className = "empty";
+            empty.textContent = "No deals were returned by the server.";
+            dealsList.appendChild(empty);
+            return;
+          }
+          deals.forEach(function (d) {
+            if (!d || typeof d !== "object") return;
+            var card = document.createElement("div");
+            card.className = "deal-card";
+
+            var title = document.createElement("p");
+            title.className = "deal-title";
+            title.textContent =
+              pickText(d, ["title", "listingTitle", "item", "itemName", "name"]) ||
+              ("Deal " + (dealIdOf(d) || ""));
+            card.appendChild(title);
+
+            var meta = document.createElement("p");
+            meta.className = "deal-meta";
+            var parts = [];
+            var amount = pickText(d, ["amount", "price"]);
+            if (amount) parts.push("Amount: Rs. " + amount);
+            // Service fee is 5%, paid by the buyer on top (seller gets the full amount).
+            var fee = pickText(d, ["fee"]);
+            var total = pickText(d, ["total"]);
+            if (fee) parts.push("Fee (5%): Rs. " + fee);
+            if (total) parts.push("Buyer pays total: Rs. " + total);
+            var buyer = pickText(d, ["buyerName", "buyer", "buyerEmail"]);
+            if (buyer) parts.push("Buyer: " + buyer);
+            var seller = pickText(d, ["sellerName", "seller", "sellerEmail"]);
+            if (seller) parts.push("Seller: " + seller);
+            var idText = dealIdOf(d);
+            if (idText) parts.push("ID: " + idText);
+            meta.textContent = parts.join("  •  ");
+            if (parts.length) card.appendChild(meta);
+
+            var status = pickText(d, ["status", "state"]);
+            if (status) {
+              var badge = document.createElement("span");
+              badge.className = "deal-status";
+              badge.textContent = status;
+              card.appendChild(badge);
+            }
+
+            var result = document.createElement("div");
+            result.className = "deal-result";
+            result.setAttribute("aria-live", "polite");
+
+            var actions = document.createElement("div");
+            actions.className = "deal-actions";
+
+            var btnConfirm = document.createElement("button");
+            btnConfirm.type = "button";
+            btnConfirm.className = "btn-confirm";
+            btnConfirm.textContent = "Confirm payment";
+            btnConfirm.addEventListener("click", function () {
+              runDealAction(d, "confirm", result, [btnConfirm, btnRelease, btnRefund]);
+            });
+
+            var btnRelease = document.createElement("button");
+            btnRelease.type = "button";
+            btnRelease.className = "btn-release";
+            btnRelease.textContent = "Release to seller";
+            btnRelease.addEventListener("click", function () {
+              runDealAction(d, "release", result, [btnConfirm, btnRelease, btnRefund]);
+            });
+
+            var btnRefund = document.createElement("button");
+            btnRefund.type = "button";
+            btnRefund.className = "btn-refund";
+            btnRefund.textContent = "Refund to buyer";
+            btnRefund.addEventListener("click", function () {
+              runDealAction(d, "refund", result, [btnConfirm, btnRelease, btnRefund]);
+            });
+
+            actions.appendChild(btnConfirm);
+            actions.appendChild(btnRelease);
+            actions.appendChild(btnRefund);
+            card.appendChild(actions);
+            card.appendChild(result);
+            dealsList.appendChild(card);
+          });
+        }
+
+        function renderApprovals(approvals) {
+          approvalsList.innerHTML = "";
+          if (!Array.isArray(approvals) || approvals.length === 0) {
+            var empty = document.createElement("div");
+            empty.className = "empty";
+            empty.textContent = "No payment waiting for approval right now.";
+            approvalsList.appendChild(empty);
+            return;
+          }
+          approvals.forEach(function (d) {
+            if (!d || typeof d !== "object") return;
+            var card = document.createElement("div");
+            card.className = "deal-card";
+            var title = document.createElement("p");
+            title.className = "deal-title";
+            title.textContent = "Deal " + (dealIdOf(d) || "");
+            card.appendChild(title);
+            var meta = document.createElement("p");
+            meta.className = "deal-meta";
+            var parts = [];
+            if (d.price !== undefined && d.price !== null) parts.push("Amount: Rs. " + d.price);
+            if (d.fee !== undefined && d.fee !== null) parts.push("Fee (5%): Rs. " + d.fee);
+            if (d.total !== undefined && d.total !== null) parts.push("Buyer pays total: Rs. " + d.total);
+            var buyer = d.buyer && (d.buyer.fullName || d.buyer.email);
+            if (buyer) parts.push("Buyer: " + buyer);
+            var seller = d.seller && (d.seller.fullName || d.seller.email);
+            if (seller) parts.push("Seller: " + seller);
+            if (d.paymentMethod) parts.push("Paid via: " + d.paymentMethod);
+            if (d.paymentRef) parts.push("Ref: " + d.paymentRef);
+            meta.textContent = parts.join("  •  ");
+            if (parts.length) card.appendChild(meta);
+            var badge = document.createElement("span");
+            badge.className = "deal-status";
+            badge.textContent = "Pending approval";
+            card.appendChild(badge);
+            var result = document.createElement("div");
+            result.className = "deal-result";
+            result.setAttribute("aria-live", "polite");
+            var actions = document.createElement("div");
+            actions.className = "deal-actions";
+            var btnApprove = document.createElement("button");
+            btnApprove.type = "button";
+            btnApprove.className = "btn-approve";
+            btnApprove.textContent = "Approve Payment";
+            var btnReject = document.createElement("button");
+            btnReject.type = "button";
+            btnReject.className = "btn-reject";
+            btnReject.textContent = "Reject";
+            btnApprove.addEventListener("click", function () {
+              runApprovalAction(d, "approve", result, [btnApprove, btnReject]);
+            });
+            btnReject.addEventListener("click", function () {
+              runApprovalAction(d, "reject", result, [btnApprove, btnReject]);
+            });
+            actions.appendChild(btnApprove);
+            actions.appendChild(btnReject);
+            card.appendChild(actions);
+            card.appendChild(result);
+            approvalsList.appendChild(card);
+          });
+        }
+
+        function runApprovalAction(deal, action, resultEl, buttons) {
+          if (!ownerPin) {
+            resultEl.className = "deal-result show err";
+            resultEl.textContent = "Enter the Owner PIN above and tap Open first.";
+            return;
+          }
+          var id = dealIdOf(deal);
+          buttons.forEach(function (b) { b.disabled = true; });
+          resultEl.className = "deal-result show";
+          resultEl.textContent = "Working…";
+          var path = action === "approve" ? "/api/approvepayment" : "/api/rejectpayment";
+          postJson(path, { ownerPin: ownerPin, dealId: id }).then(function (r) {
+            buttons.forEach(function (b) { b.disabled = false; });
+            if (!r.ok || !r.data || !r.data.ok) {
+              resultEl.className = "deal-result show err";
+              var m = r.data && (r.data.error || r.data.message);
+              resultEl.textContent = m ? String(m) : "The server did not accept this action. Please try again.";
+              return;
+            }
+            resultEl.className = "deal-result show ok";
+            resultEl.textContent = action === "approve"
+              ? "Payment approved — deal started (Admin Approved). The seller can now hand over the channel."
+              : "Payment rejected — the deal is back to negotiating.";
+            loadPanel(false);
+          }).catch(function () {
+            buttons.forEach(function (b) { b.disabled = false; });
+            resultEl.className = "deal-result show err";
+            resultEl.textContent = REACH_ERROR;
+          });
+        }
+
+        function renderDisputes(disputes) {
+          disputesList.innerHTML = "";
+          if (!Array.isArray(disputes) || disputes.length === 0) {
+            var empty = document.createElement("div");
+            empty.className = "empty";
+            empty.textContent = "No dispute chats right now.";
+            disputesList.appendChild(empty);
+            return;
+          }
+          disputes.forEach(function (x) {
+            if (!x || typeof x !== "object") return;
+            var item = document.createElement("button");
+            item.type = "button";
+            item.className = "chat-item" + (openDisputeDealId === x.dealId ? " active" : "");
+            var title = document.createElement("div");
+            title.className = "c-title";
+            title.textContent = "Deal " + (x.dealId || "") + " — " + (x.dealStatus || "");
+            var sub = document.createElement("div");
+            sub.className = "c-sub";
+            var who = x.buyer && x.buyer.fullName ? x.buyer.fullName : "Buyer";
+            sub.textContent = who + (x.disputeReason ? " — " + x.disputeReason : "") +
+              (x.lastMessage && x.lastMessage.text ? "  •  Last: " + x.lastMessage.text : "");
+            item.appendChild(title);
+            item.appendChild(sub);
+            item.addEventListener("click", function () { openDisputeChat(x.dealId); });
+            disputesList.appendChild(item);
+          });
+        }
+
+        function openDisputeChat(dealId) {
+          if (!ownerPin) {
+            clearMessages();
+            show(errorMsg, "Please enter the Owner PIN first.");
+            return;
+          }
+          openDisputeDealId = dealId;
+          disputeChatBox.style.display = "block";
+          disputeChatTitle.textContent = "Dispute chat — Deal " + dealId;
+          disputeChatResult.className = "deal-result";
+          disputeChatResult.textContent = "";
+          postJson("/api/admindisputemessages", { ownerPin: ownerPin, dealId: dealId }).then(function (r) {
+            if (!r.ok || !r.data || !r.data.ok) {
+              disputeMessages.innerHTML = "";
+              var m = r.data && (r.data.error || r.data.message);
+              disputeChatResult.className = "deal-result show err";
+              disputeChatResult.textContent = m ? String(m) : REACH_ERROR;
+              return;
+            }
+            disputeChatStatus.textContent = r.data.dealStatus || "";
+            renderDisputeMessages(r.data.messages || []);
+            renderDisputes(window._lastDisputes || []);
+          }).catch(function () {
+            disputeChatResult.className = "deal-result show err";
+            disputeChatResult.textContent = REACH_ERROR;
+          });
+        }
+
+        function renderDisputeMessages(messages) {
+          disputeMessages.innerHTML = "";
+          if (!messages.length) {
+            var empty = document.createElement("div");
+            empty.className = "empty";
+            empty.textContent = "No messages in this dispute chat yet.";
+            disputeMessages.appendChild(empty);
+            return;
+          }
+          messages.forEach(function (m) {
+            var div = document.createElement("div");
+            var who = m.senderLabel === "admin" ? "Admin" : m.senderLabel === "buyer" ? "Buyer" : m.senderLabel === "seller" ? "Seller" : "System";
+            if (m.senderName) who = m.senderLabel === "admin" ? "Admin" : m.senderName + " (" + who + ")";
+            div.className = "chat-msg m-" + (m.senderLabel || "system");
+            var whoEl = document.createElement("span");
+            whoEl.className = "m-who";
+            whoEl.textContent = who;
+            div.appendChild(whoEl);
+            div.appendChild(document.createTextNode(m.text || ""));
+            if (m.attachment && m.attachment.name) {
+              var att = document.createElement("span");
+              att.className = "m-att";
+              att.textContent = "📎 Proof: " + m.attachment.name;
+              div.appendChild(att);
+            }
+            disputeMessages.appendChild(div);
+          });
+          disputeMessages.scrollTop = disputeMessages.scrollHeight;
+        }
+
+        function resolveDispute(decision) {
+          if (!ownerPin || !openDisputeDealId) return;
+          disputeReleaseBtn.disabled = true;
+          disputeRefundBtn.disabled = true;
+          disputeChatResult.className = "deal-result show";
+          disputeChatResult.textContent = "Working…";
+          postJson("/api/ownerresolve", { ownerPin: ownerPin, dealId: openDisputeDealId, decision: decision }).then(function (r) {
+            disputeReleaseBtn.disabled = false;
+            disputeRefundBtn.disabled = false;
+            if (!r.ok || !r.data || !r.data.ok) {
+              disputeChatResult.className = "deal-result show err";
+              var m = r.data && (r.data.error || r.data.message);
+              disputeChatResult.textContent = m ? String(m) : "The server did not accept this action. Please try again.";
+              return;
+            }
+            disputeChatResult.className = "deal-result show ok";
+            disputeChatResult.textContent = decision === "release"
+              ? "Payment released to the seller for this deal."
+              : "Payment refunded to the buyer for this deal.";
+            loadPanel(false);
+            openDisputeChat(openDisputeDealId);
+          }).catch(function () {
+            disputeReleaseBtn.disabled = false;
+            disputeRefundBtn.disabled = false;
+            disputeChatResult.className = "deal-result show err";
+            disputeChatResult.textContent = REACH_ERROR;
+          });
+        }
+
+        disputeSendBtn.addEventListener("click", function () {
+          var text = disputeReplyInput.value.trim();
+          if (!text || !openDisputeDealId) return;
+          disputeSendBtn.disabled = true;
+          postJson("/api/adminsendmessage", { ownerPin: ownerPin, dealId: openDisputeDealId, text: text }).then(function (r) {
+            disputeSendBtn.disabled = false;
+            if (!r.ok || !r.data || !r.data.ok) {
+              disputeChatResult.className = "deal-result show err";
+              var m = r.data && (r.data.error || r.data.message);
+              disputeChatResult.textContent = m ? String(m) : "Message not sent. Please try again.";
+              return;
+            }
+            disputeReplyInput.value = "";
+            openDisputeChat(openDisputeDealId);
+          }).catch(function () {
+            disputeSendBtn.disabled = false;
+            disputeChatResult.className = "deal-result show err";
+            disputeChatResult.textContent = REACH_ERROR;
+          });
+        });
+        disputeReleaseBtn.addEventListener("click", function () { resolveDispute("release"); });
+        disputeRefundBtn.addEventListener("click", function () { resolveDispute("refund"); });
+
+        function postJson(path, body) {
+          return fetch(SERVER + path, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(body)
+          }).then(function (res) {
+            return res.text().then(function (text) {
+              var data = null;
+              try { data = text ? JSON.parse(text) : null; } catch (e) { data = null; }
+              return { status: res.status, ok: res.ok, data: data };
+            });
+          });
+        }
+
+        function runDealAction(deal, action, resultEl, buttons) {
+          if (!ownerPin) {
+            resultEl.className = "deal-result show err";
+            resultEl.textContent = "Enter the Owner PIN above and tap Open first.";
+            return;
+          }
+          var id = dealIdOf(deal);
+          buttons.forEach(function (b) { b.disabled = true; });
+          resultEl.className = "deal-result show";
+          resultEl.style.background = "transparent";
+          resultEl.textContent = "Working…";
+
+          var request;
+          if (action === "confirm") {
+            request = postJson("/api/confirmpayment", { ownerPin: ownerPin, dealId: id, id: id });
+          } else if (action === "release") {
+            request = postJson("/api/ownerresolve", {
+              ownerPin: ownerPin, dealId: id, id: id,
+              action: "release", resolution: "release_to_seller", outcome: "release_to_seller"
+            });
+          } else {
+            request = postJson("/api/ownerresolve", {
+              ownerPin: ownerPin, dealId: id, id: id,
+              action: "refund", resolution: "refund_to_buyer", outcome: "refund_to_buyer"
+            });
+          }
+
+          request.then(function (r) {
+            buttons.forEach(function (b) { b.disabled = false; });
+            resultEl.style.background = "";
+            if (r.status === 404) {
+              resultEl.className = "deal-result show err";
+              resultEl.textContent = REACH_ERROR + " " + NOT_LIVE_NOTICE;
+              return;
+            }
+            if (!r.ok) {
+              resultEl.className = "deal-result show err";
+              var m = r.data && (r.data.error || r.data.message);
+              resultEl.textContent = m ? String(m) : "The server did not accept this action. Please try again.";
+              return;
+            }
+            resultEl.className = "deal-result show ok";
+            resultEl.textContent =
+              action === "confirm" ? "Payment confirmed for this deal." :
+              action === "release" ? "Funds released to the seller for this deal." :
+              "Funds refunded to the buyer for this deal.";
+            loadPanel(false);
+          }).catch(function () {
+            buttons.forEach(function (b) { b.disabled = false; });
+            resultEl.style.background = "";
+            resultEl.className = "deal-result show err";
+            resultEl.textContent = REACH_ERROR;
+          });
+        }
+
+        function loadPanel(showLoadingNote) {
+          clearMessages();
+          if (showLoadingNote) show(infoMsg, "Connecting to the server…");
+          openBtn.disabled = true;
+          refreshBtn.disabled = true;
+
+          var healthData = null;
+
+          return fetch(SERVER + "/api/health", { method: "GET" })
+            .then(function (res) {
+              if (res.status === 404) throw new Error("not-found");
+              if (!res.ok) throw new Error("http-" + res.status);
+              return res.json().catch(function () { return null; });
+            })
+            .then(function (data) {
+              healthData = data;
+              setCounts(data);
+              dashboard.classList.add("show");
+              // Health answered: now ask for the admin data with the PIN.
+              return Promise.all([
+                postJson("/api/adminstats", { ownerPin: ownerPin }),
+                postJson("/api/adminlist", { ownerPin: ownerPin }),
+                postJson("/api/adminapprovals", { ownerPin: ownerPin }),
+                postJson("/api/admindisputes", { ownerPin: ownerPin })
+              ]);
+            })
+            .then(function (results) {
+              hide(infoMsg);
+              var stats = results[0];
+              var list = results[1];
+              var approvalsRes = results[2];
+              var disputesRes = results[3];
+
+              if (stats.status === 404 || list.status === 404) {
+                showUnreachable();
+                renderUsers(null);
+                renderDeals(null);
+                renderApprovals(null);
+                renderDisputes(null);
+                return;
+              }
+              if (stats.status === 401 || stats.status === 403 || list.status === 401 || list.status === 403) {
+                show(errorMsg, "The server did not accept this Owner PIN. Check the PIN and try again.");
+                return;
+              }
+
+              if (stats.ok && stats.data) setCounts(stats.data);
+
+              var users = null;
+              var deals = null;
+              [list.data, stats.data].forEach(function (d) {
+                if (!d || typeof d !== "object") return;
+                var inner = d.data && typeof d.data === "object" ? d.data : d;
+                if (users === null && Array.isArray(inner.users)) users = inner.users;
+                if (deals === null && Array.isArray(inner.deals)) deals = inner.deals;
+              });
+
+              if (list.ok) {
+                renderUsers(users);
+                renderDeals(deals);
+                // Payment approvals + dispute chats (new endpoints; fall back
+                // to the lists bundled inside /api/adminlist on older servers).
+                var approvals = null;
+                if (approvalsRes && approvalsRes.ok && approvalsRes.data && Array.isArray(approvalsRes.data.approvals)) approvals = approvalsRes.data.approvals;
+                else if (list.data && Array.isArray(list.data.pendingApprovals)) approvals = list.data.pendingApprovals;
+                renderApprovals(approvals);
+                var disputes = null;
+                if (disputesRes && disputesRes.ok && disputesRes.data && Array.isArray(disputesRes.data.disputes)) disputes = disputesRes.data.disputes;
+                else if (list.data && Array.isArray(list.data.disputes)) disputes = list.data.disputes;
+                window._lastDisputes = disputes;
+                renderDisputes(disputes);
+                show(okMsg, "Connected. Showing the latest data from the server.");
+              } else {
+                var m = list.data && (list.data.error || list.data.message);
+                show(errorMsg, m ? String(m) : REACH_ERROR);
+                renderUsers(null);
+                renderDeals(null);
+                renderApprovals(null);
+                renderDisputes(null);
+              }
+            })
+            .catch(function () {
+              hide(infoMsg);
+              dashboard.classList.remove("show");
+              showUnreachable();
+            })
+            .then(function () {
+              openBtn.disabled = false;
+              refreshBtn.disabled = false;
+            });
+        }
+
+        pinForm.addEventListener("submit", function (ev) {
+          ev.preventDefault();
+          var pin = pinInput.value;
+          if (!pin) {
+            clearMessages();
+            show(errorMsg, "Please enter the Owner PIN first.");
+            pinInput.focus();
+            return;
+          }
+          ownerPin = pin;
+          loadPanel(true);
+        });
+
+        refreshBtn.addEventListener("click", function () {
+          if (!ownerPin) {
+            clearMessages();
+            show(errorMsg, "Please enter the Owner PIN first.");
+            return;
+          }
+          loadPanel(true);
+        });
+      })();
+    </script>
+  </body>
+</html>
