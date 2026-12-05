@@ -382,6 +382,52 @@
       .chat-input-row input:focus { border-color: var(--purple); background: var(--card); }
       .btn-send { width: auto; margin-top: 0; padding: 10px 20px; }
 
+      /* Full-screen direct chat — approved design: NO call button anywhere */
+      .direct-full {
+        display: none;
+        position: fixed;
+        inset: 0;
+        z-index: 50;
+        background: #fff;
+        flex-direction: column;
+      }
+      .direct-full.open { display: flex; }
+      .direct-full-head {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        background: var(--purple);
+        color: #fff;
+        padding: 14px 16px;
+      }
+      .direct-full-head .back-btn,
+      .direct-full-head .menu-btn {
+        background: transparent;
+        border: 0;
+        color: #fff;
+        font-size: 1.4rem;
+        font-weight: 800;
+        line-height: 1;
+        padding: 6px 10px;
+        cursor: pointer;
+        border-radius: 8px;
+      }
+      .direct-full-head .df-title { flex: 1; font-weight: 800; font-size: 1.05rem; }
+      .direct-full .chat-messages {
+        flex: 1;
+        max-height: none;
+        border: 0;
+        border-radius: 0;
+        overflow-y: auto;
+      }
+      .direct-full .chat-input-row {
+        padding: 12px 14px;
+        margin-top: 0;
+        border-top: 1px solid var(--line);
+        background: #fff;
+      }
+      .direct-full .deal-result { margin: 0 14px 12px; }
+
       .deal-result {
         display: none;
         margin-top: 12px;
@@ -393,6 +439,106 @@
       .deal-result.show { display: block; }
       .deal-result.ok { color: var(--green); background: var(--green-bg); }
       .deal-result.err { color: var(--red); background: var(--red-bg); }
+
+      /* Inner screens (tabs) */
+      .tabs {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-top: 20px;
+      }
+      .tab-btn {
+        flex: 1 1 auto;
+        border: 2px solid var(--purple);
+        background: transparent;
+        color: var(--purple);
+        font-weight: 700;
+        font-size: 0.95rem;
+        border-radius: 10px;
+        padding: 9px 10px;
+        cursor: pointer;
+        min-height: 2.75rem;
+      }
+      .tab-btn.active { background: var(--purple); color: #fff; }
+      .view { display: none; }
+      .view.show { display: block; }
+      .direct-item {
+        width: 100%;
+        text-align: left;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        padding: 12px 14px;
+        margin-bottom: 10px;
+        background: var(--card);
+        color: var(--ink);
+        cursor: pointer;
+        font-size: 0.97rem;
+        line-height: 1.5;
+      }
+      .direct-item:hover { border-color: var(--purple); }
+      .direct-item.active { border: 2px solid var(--purple); }
+      .avatar {
+        flex: 0 0 auto;
+        width: 44px; height: 44px;
+        border-radius: 50%;
+        background: var(--purple);
+        color: #fff;
+        display: flex; align-items: center; justify-content: center;
+        font-weight: 800; font-size: 1.1rem;
+      }
+      .direct-item .c-title { font-weight: 800; }
+      .direct-item .c-sub { color: var(--muted); font-size: 0.9rem; }
+      .summary-card {
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        padding: 14px 16px;
+        margin-bottom: 12px;
+        background: var(--card);
+      }
+      .summary-card .s-name { font-weight: 800; font-size: 1.02rem; }
+      .summary-card .s-meta { color: var(--muted); font-size: 0.93rem; line-height: 1.55; margin-top: 4px; }
+      .btn-block {
+        background: transparent;
+        color: var(--red);
+        border: 2px solid var(--red);
+        border-radius: 10px;
+        font-weight: 700;
+        font-size: 0.95rem;
+        padding: 10px 14px;
+        cursor: pointer;
+        min-height: 2.75rem;
+      }
+      .btn-unblock {
+        background: var(--green);
+        color: #fff;
+        border: 0;
+        border-radius: 10px;
+        font-weight: 700;
+        font-size: 0.95rem;
+        padding: 10px 14px;
+        cursor: pointer;
+        min-height: 2.75rem;
+      }
+      .user-detail {
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        padding: 16px;
+        margin-bottom: 14px;
+        background: var(--card);
+      }
+      .blocked-badge {
+        display: inline-block;
+        background: var(--red-bg);
+        color: var(--red);
+        font-size: 0.82rem;
+        font-weight: 700;
+        border-radius: 999px;
+        padding: 4px 11px;
+        margin-left: 8px;
+      }
     </style>
   </head>
   <body>
@@ -428,12 +574,21 @@
           </div>
 
           <div class="counts" id="countsGrid">
-            <div class="count-box"><div class="num" id="countUsers">–</div><div class="lbl">Users</div></div>
+            <div class="count-box"><div class="num" id="countUsers">–</div><div class="lbl">Verified Users</div></div>
             <div class="count-box"><div class="num" id="countListings">–</div><div class="lbl">Listings</div></div>
             <div class="count-box"><div class="num" id="countChats">–</div><div class="lbl">Chats</div></div>
             <div class="count-box"><div class="num" id="countDeals">–</div><div class="lbl">Deals</div></div>
           </div>
 
+          <div class="tabs" role="tablist" aria-label="Admin screens">
+            <button class="tab-btn active" id="tabOverview" type="button">Overview</button>
+            <button class="tab-btn" id="tabChats" type="button">Chats</button>
+            <button class="tab-btn" id="tabDeals" type="button">Deals</button>
+            <button class="tab-btn" id="tabListings" type="button">Listings</button>
+            <button class="tab-btn" id="tabUsers" type="button">Users</button>
+          </div>
+
+          <div class="view show" id="view-overview">
           <div class="section">
             <h3>Payment approvals — waiting for you</h3>
             <p class="section-note">Buyer ne payment bhej di hai. Approve karein to deal start hogi (Pending → Admin Approved). Reject karein to deal wapas negotiating par chali jayegi.</p>
@@ -473,8 +628,62 @@
             <h3>Deals</h3>
             <div id="dealsList"></div>
           </div>
+          </div><!-- /view-overview -->
+
+          <div class="view" id="view-chats">
+            <div class="section">
+              <h3>Chats</h3>
+              <!-- LIVE-ONLY RULE: this list comes only from /api/admindirectchats (real CONFIRMED users from the server — signed up AND email-OTP verified). Never add demo/sample names here — if the server returns no users, the list stays empty. -->
+              <p class="section-note">Har user ke saath direct chat — naam par tap karein, message likhein, user ko Admin ki taraf se dikhega.</p>
+              <div id="directChatsList"></div>
+            </div>
+          </div>
+
+          <div class="view" id="view-deals">
+            <div class="section">
+              <h3>Deals — per person</h3>
+              <p class="section-note">Har bande ke deals alag — kitne deals, total kitna, Done / Admin Approved / Refunded.</p>
+              <div id="dealsByUserList"></div>
+            </div>
+            <div class="section">
+              <h3>All deals</h3>
+              <div id="dealsViewList"></div>
+            </div>
+          </div>
+
+          <div class="view" id="view-listings">
+            <div class="section">
+              <h3>Listings — payment approval</h3>
+              <p class="section-note">Buyer ne payment bhej di hai to yahan se confirm karein ke payment aap ke Bank / Binance / Payoneer mein mili, phir Approve dabayen — deal start ho jayegi.</p>
+              <div id="listingsList"></div>
+            </div>
+          </div>
+
+          <div class="view" id="view-users">
+            <div class="section">
+              <h3>Users</h3>
+              <p class="section-note">Kisi user par tap karein — profile khulegi, Chat with user aur Block user dono wahan hain. Blocked user deal nahi bana sakta aur message nahi bhej sakta.</p>
+              <div id="usersViewList"></div>
+              <div id="userDetailBox" style="display:none"></div>
+            </div>
+          </div>
         </div>
       </section>
+
+      <!-- Full-screen direct chat — approved design: header is back arrow + name + three-dot menu only, NO call button anywhere -->
+      <div class="direct-full" id="directChatBox" role="dialog" aria-label="Direct chat">
+        <div class="direct-full-head">
+          <button class="back-btn" id="directChatBackBtn" type="button" aria-label="Back to chats">←</button>
+          <span class="df-title" id="directChatTitle">Chat</span>
+          <button class="menu-btn" id="directChatMenuBtn" type="button" aria-label="More options">⋯</button>
+        </div>
+        <div id="directMessages" class="chat-messages"></div>
+        <div class="chat-input-row">
+          <input id="directReplyInput" type="text" placeholder="Type a message…" autocomplete="off" />
+          <button class="btn-open btn-send" id="directSendBtn" type="button">Send</button>
+        </div>
+        <div class="deal-result" id="directChatResult" aria-live="polite"></div>
+      </div>
     </main>
 
     <script>
@@ -512,6 +721,46 @@
         var disputeRefundBtn = document.getElementById("disputeRefundBtn");
         var disputeChatResult = document.getElementById("disputeChatResult");
         var openDisputeDealId = null;
+        var openDirectUserId = null;
+        var cacheUsers = [];
+        var cacheDeals = [];
+        var cacheDealsByUser = [];
+        var cacheListings = [];
+        var cacheDirectChats = [];
+        var directChatsList = document.getElementById("directChatsList");
+        var directChatBox = document.getElementById("directChatBox");
+        var directChatTitle = document.getElementById("directChatTitle");
+        var directMessages = document.getElementById("directMessages");
+        var directReplyInput = document.getElementById("directReplyInput");
+        var directSendBtn = document.getElementById("directSendBtn");
+        var directChatResult = document.getElementById("directChatResult");
+        var dealsByUserList = document.getElementById("dealsByUserList");
+        var dealsViewList = document.getElementById("dealsViewList");
+        var listingsList = document.getElementById("listingsList");
+        var usersViewList = document.getElementById("usersViewList");
+        var userDetailBox = document.getElementById("userDetailBox");
+
+        function closeDirectChat() {
+          directChatBox.classList.remove("open");
+          openDirectUserId = null;
+          renderDirectChats(cacheDirectChats);
+        }
+
+        function showView(name) {
+          closeDirectChat();
+          ["overview", "chats", "deals", "listings", "users"].forEach(function (v) {
+            var el = document.getElementById("view-" + v);
+            if (el) el.classList.toggle("show", v === name);
+            var tab = document.getElementById("tab" + v.charAt(0).toUpperCase() + v.slice(1));
+            if (tab) tab.classList.toggle("active", v === name);
+          });
+        }
+        ["overview", "chats", "deals", "listings", "users"].forEach(function (v) {
+          var tab = document.getElementById("tab" + v.charAt(0).toUpperCase() + v.slice(1));
+          if (tab) tab.addEventListener("click", function () { showView(v); });
+        });
+
+        function avatarInitial(name) { return (name || "?").trim().charAt(0).toUpperCase() || "?"; }
 
         function show(el, text) {
           el.textContent = text;
@@ -585,13 +834,14 @@
           return pickText(d, ["id", "_id", "dealId"]);
         }
 
-        function renderDeals(deals) {
-          dealsList.innerHTML = "";
+        function renderDeals(deals, targetEl) {
+          var host = targetEl || dealsList;
+          host.innerHTML = "";
           if (!Array.isArray(deals) || deals.length === 0) {
             var empty = document.createElement("div");
             empty.className = "empty";
             empty.textContent = "No deals were returned by the server.";
-            dealsList.appendChild(empty);
+            host.appendChild(empty);
             return;
           }
           deals.forEach(function (d) {
@@ -669,7 +919,7 @@
             actions.appendChild(btnRefund);
             card.appendChild(actions);
             card.appendChild(result);
-            dealsList.appendChild(card);
+            host.appendChild(card);
           });
         }
 
@@ -929,6 +1179,273 @@
           resolveDispute("refund");
         });
 
+        // ---------- Inner screens: Chats / Deals / Listings / Users ----------
+        function renderDirectChats(chats) {
+          directChatsList.innerHTML = "";
+          if (!Array.isArray(chats) || chats.length === 0) {
+            var empty = document.createElement("div");
+            empty.className = "empty";
+            empty.textContent = "No users to chat with yet.";
+            directChatsList.appendChild(empty);
+            return;
+          }
+          chats.forEach(function (x) {
+            if (!x || typeof x !== "object") return;
+            var item = document.createElement("button");
+            item.type = "button";
+            item.className = "direct-item" + (openDirectUserId === x.userId ? " active" : "");
+            var av = document.createElement("span");
+            av.className = "avatar";
+            av.textContent = avatarInitial(x.fullName);
+            var body = document.createElement("span");
+            var title = document.createElement("div");
+            title.className = "c-title";
+            title.textContent = x.fullName || "—";
+            var sub = document.createElement("div");
+            sub.className = "c-sub";
+            sub.textContent = (x.email || "") + (x.lastMessage && x.lastMessage.text ? "  •  " + x.lastMessage.text : "") + (x.blocked ? "  •  Blocked" : "");
+            body.appendChild(title); body.appendChild(sub);
+            item.appendChild(av); item.appendChild(body);
+            item.addEventListener("click", function () { openDirectChat(x.userId); });
+            directChatsList.appendChild(item);
+          });
+        }
+
+        function renderDirectMessages(messages) {
+          directMessages.innerHTML = "";
+          if (!messages.length) {
+            var empty = document.createElement("div");
+            empty.className = "empty";
+            empty.textContent = "No messages yet — say Assalam-o-Alaikum.";
+            directMessages.appendChild(empty);
+            return;
+          }
+          messages.forEach(function (m) {
+            var div = document.createElement("div");
+            div.className = "chat-msg m-" + (m.senderLabel || "system");
+            var whoEl = document.createElement("span");
+            whoEl.className = "m-who";
+            whoEl.textContent = m.senderLabel === "admin" ? "Admin (you)" : (m.senderName || "User");
+            div.appendChild(whoEl);
+            div.appendChild(document.createTextNode(m.text || ""));
+            directMessages.appendChild(div);
+          });
+          directMessages.scrollTop = directMessages.scrollHeight;
+        }
+
+        function openDirectChat(userId) {
+          if (!ownerPin) { clearMessages(); show(errorMsg, "Please enter the Owner PIN first."); return; }
+          openDirectUserId = userId;
+          var u = cacheUsers.find(function (x) { return x.id === userId; });
+          directChatBox.classList.add("open");
+          directChatTitle.textContent = (u ? u.fullName : userId);
+          directChatResult.className = "deal-result"; directChatResult.textContent = "";
+          postJson("/api/admindirectmessages", { ownerPin: ownerPin, userId: userId }).then(function (r) {
+            if (!r.ok || !r.data || !r.data.ok) {
+              directChatResult.className = "deal-result show err";
+              var m = r.data && (r.data.error || r.data.message);
+              directChatResult.textContent = m ? String(m) : REACH_ERROR;
+              return;
+            }
+            renderDirectMessages(r.data.messages || []);
+            renderDirectChats(cacheDirectChats);
+          }).catch(function () {
+            directChatResult.className = "deal-result show err";
+            directChatResult.textContent = REACH_ERROR;
+          });
+        }
+
+        document.getElementById("directChatBackBtn").addEventListener("click", function () { closeDirectChat(); });
+        document.getElementById("directChatMenuBtn").addEventListener("click", function () {
+          directChatResult.className = "deal-result show ok";
+          directChatResult.textContent = "Direct chat with " + directChatTitle.textContent + " — your messages appear to the user as Admin.";
+        });
+        directReplyInput.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); directSendBtn.click(); } });
+
+        directSendBtn.addEventListener("click", function () {
+          var text = directReplyInput.value.trim();
+          if (!text || !openDirectUserId) return;
+          directSendBtn.disabled = true;
+          postJson("/api/adminsenddirect", { ownerPin: ownerPin, userId: openDirectUserId, text: text }).then(function (r) {
+            directSendBtn.disabled = false;
+            if (!r.ok || !r.data || !r.data.ok) {
+              directChatResult.className = "deal-result show err";
+              var m = r.data && (r.data.error || r.data.message);
+              directChatResult.textContent = m ? String(m) : "Message not sent. Please try again.";
+              return;
+            }
+            directReplyInput.value = "";
+            openDirectChat(openDirectUserId);
+            loadPanel(false);
+          }).catch(function () {
+            directSendBtn.disabled = false;
+            directChatResult.className = "deal-result show err";
+            directChatResult.textContent = REACH_ERROR;
+          });
+        });
+
+        function renderDealsByUser(list) {
+          dealsByUserList.innerHTML = "";
+          if (!Array.isArray(list) || list.length === 0) {
+            var empty = document.createElement("div");
+            empty.className = "empty";
+            empty.textContent = "No users yet.";
+            dealsByUserList.appendChild(empty);
+            return;
+          }
+          list.forEach(function (x) {
+            var card = document.createElement("div");
+            card.className = "summary-card";
+            var name = document.createElement("div");
+            name.className = "s-name";
+            name.textContent = (x.fullName || "—") + (x.blocked ? "  (Blocked)" : "");
+            var meta = document.createElement("div");
+            meta.className = "s-meta";
+            meta.textContent = "Deals: " + x.totalDeals + "  •  As buyer: " + x.asBuyer + "  •  As seller: " + x.asSeller +
+              "  •  Total amount: Rs. " + x.totalAmount + "  •  Done: " + x.done + "  •  Refunded: " + x.refunded +
+              "  •  Disputed: " + x.disputed + "  •  In progress: " + x.inProgress;
+            card.appendChild(name); card.appendChild(meta);
+            dealsByUserList.appendChild(card);
+          });
+        }
+
+        function renderListingsView(listings) {
+          listingsList.innerHTML = "";
+          if (!Array.isArray(listings) || listings.length === 0) {
+            var empty = document.createElement("div");
+            empty.className = "empty";
+            empty.textContent = "No listings yet.";
+            listingsList.appendChild(empty);
+            return;
+          }
+          listings.forEach(function (l) {
+            var card = document.createElement("div");
+            card.className = "deal-card";
+            var title = document.createElement("p");
+            title.className = "deal-title";
+            title.textContent = (l.channelName || "Listing") + " — Rs. " + (l.price || 0);
+            card.appendChild(title);
+            var meta = document.createElement("p");
+            meta.className = "deal-meta";
+            var parts = [];
+            if (l.seller) parts.push("Seller: " + (l.seller.fullName || l.seller.email));
+            if (l.subscribers) parts.push("Subscribers: " + l.subscribers);
+            parts.push("Status: " + (l.status || ""));
+            if (l.deal) {
+              parts.push("Deal: " + l.deal.status);
+              if (l.deal.paymentMethod) parts.push("Paid via: " + l.deal.paymentMethod);
+              if (l.deal.paymentRef) parts.push("Ref: " + l.deal.paymentRef);
+              parts.push("Fee (5%): Rs. " + l.deal.fee + "  •  Buyer pays total: Rs. " + l.deal.total);
+            } else {
+              parts.push("No deal yet — payment approval tabhi aayegi jab buyer payment report kare.");
+            }
+            meta.textContent = parts.join("  •  ");
+            card.appendChild(meta);
+            if (l.deal && l.deal.status === "pending-approval") {
+              var note = document.createElement("p");
+              note.className = "section-note";
+              note.textContent = "Confirm karein: payment aap ke Bank / Binance / Payoneer mein mili? Approve dabate hi deal start ho jayegi (Admin Approved).";
+              card.appendChild(note);
+              var result = document.createElement("div");
+              result.className = "deal-result"; result.setAttribute("aria-live", "polite");
+              var actions = document.createElement("div");
+              actions.className = "deal-actions";
+              var btnApprove = document.createElement("button");
+              btnApprove.type = "button"; btnApprove.className = "btn-approve"; btnApprove.textContent = "Approve Payment";
+              var btnReject = document.createElement("button");
+              btnReject.type = "button"; btnReject.className = "btn-reject"; btnReject.textContent = "Reject";
+              btnApprove.addEventListener("click", function () { runApprovalAction(l.deal, "approve", result, [btnApprove, btnReject]); });
+              btnReject.addEventListener("click", function () { runApprovalAction(l.deal, "reject", result, [btnApprove, btnReject]); });
+              actions.appendChild(btnApprove); actions.appendChild(btnReject);
+              card.appendChild(actions); card.appendChild(result);
+            }
+            listingsList.appendChild(card);
+          });
+        }
+
+        function renderUsersView(users) {
+          usersViewList.innerHTML = "";
+          if (!Array.isArray(users) || users.length === 0) {
+            var empty = document.createElement("div");
+            empty.className = "empty";
+            empty.textContent = "No users yet.";
+            usersViewList.appendChild(empty);
+            return;
+          }
+          users.forEach(function (u) {
+            var row = document.createElement("button");
+            row.type = "button";
+            row.className = "direct-item";
+            var av = document.createElement("span");
+            av.className = "avatar";
+            av.textContent = avatarInitial(u.fullName);
+            var body = document.createElement("span");
+            var title = document.createElement("div");
+            title.className = "c-title";
+            title.textContent = u.fullName || "—";
+            var sub = document.createElement("div");
+            sub.className = "c-sub";
+            sub.textContent = (u.email || "") + (u.emailVerified ? "  •  Verified" : "  •  Not verified") + (u.blocked ? "  •  Blocked" : "");
+            body.appendChild(title); body.appendChild(sub);
+            row.appendChild(av); row.appendChild(body);
+            row.addEventListener("click", function () { openUserDetail(u.id); });
+            usersViewList.appendChild(row);
+          });
+        }
+
+        function openUserDetail(userId) {
+          var u = cacheUsers.find(function (x) { return x.id === userId; });
+          if (!u) return;
+          var summary = cacheDealsByUser.find(function (x) { return x.userId === userId; });
+          userDetailBox.style.display = "block";
+          userDetailBox.innerHTML = "";
+          var box = document.createElement("div");
+          box.className = "user-detail";
+          var name = document.createElement("div");
+          name.className = "s-name";
+          name.textContent = u.fullName || "—";
+          if (u.blocked) { var b = document.createElement("span"); b.className = "blocked-badge"; b.textContent = "Blocked"; name.appendChild(b); }
+          var meta = document.createElement("div");
+          meta.className = "s-meta";
+          meta.textContent = "Email: " + (u.email || "—") + "  •  " + (u.emailVerified ? "Verified" : "Not verified") +
+            (summary ? "  •  Deals: " + summary.totalDeals + " (Done " + summary.done + ", Refunded " + summary.refunded + ")" : "");
+          var result = document.createElement("div");
+          result.className = "deal-result"; result.setAttribute("aria-live", "polite");
+          var actions = document.createElement("div");
+          actions.className = "deal-actions";
+          var btnChat = document.createElement("button");
+          btnChat.type = "button"; btnChat.className = "btn-confirm"; btnChat.textContent = "Chat with user";
+          btnChat.addEventListener("click", function () { showView("chats"); openDirectChat(userId); });
+          var btnBlock = document.createElement("button");
+          btnBlock.type = "button";
+          btnBlock.className = u.blocked ? "btn-unblock" : "btn-block";
+          btnBlock.textContent = u.blocked ? "Unblock user" : "Block user";
+          btnBlock.addEventListener("click", function () {
+            if (!u.blocked && !window.confirm("Is user ko block karna hai? Blocked user deal nahi bana sakta aur message nahi bhej sakta.")) return;
+            btnBlock.disabled = true;
+            postJson("/api/adminblockuser", { ownerPin: ownerPin, userId: userId, blocked: u.blocked ? 0 : 1 }).then(function (r) {
+              btnBlock.disabled = false;
+              if (!r.ok || !r.data || !r.data.ok) {
+                result.className = "deal-result show err";
+                var m = r.data && (r.data.error || r.data.message);
+                result.textContent = m ? String(m) : "Please try again.";
+                return;
+              }
+              result.className = "deal-result show ok";
+              result.textContent = r.data.user.blocked ? "User blocked — ab ye deal nahi bana sakta aur message nahi bhej sakta." : "User unblocked.";
+              loadPanel(false);
+            }).catch(function () {
+              btnBlock.disabled = false;
+              result.className = "deal-result show err";
+              result.textContent = REACH_ERROR;
+            });
+          });
+          actions.appendChild(btnChat); actions.appendChild(btnBlock);
+          box.appendChild(name); box.appendChild(meta); box.appendChild(actions); box.appendChild(result);
+          userDetailBox.appendChild(box);
+          userDetailBox.scrollIntoView({ behavior: "smooth", block: "nearest" });
+        }
+
         function postJson(path, body) {
           return fetch(SERVER + path, {
             method: "POST",
@@ -1021,7 +1538,9 @@
                 postJson("/api/adminstats", { ownerPin: ownerPin }),
                 postJson("/api/adminlist", { ownerPin: ownerPin }),
                 postJson("/api/adminapprovals", { ownerPin: ownerPin }),
-                postJson("/api/admindisputes", { ownerPin: ownerPin })
+                postJson("/api/admindisputes", { ownerPin: ownerPin }),
+                postJson("/api/adminlistings", { ownerPin: ownerPin }),
+                postJson("/api/admindirectchats", { ownerPin: ownerPin })
               ]);
             })
             .then(function (results) {
@@ -1030,6 +1549,8 @@
               var list = results[1];
               var approvalsRes = results[2];
               var disputesRes = results[3];
+              var listingsRes = results[4];
+              var directRes = results[5];
 
               if (stats.status === 404 || list.status === 404) {
                 showUnreachable();
@@ -1091,6 +1612,18 @@
                 else if (list.data && Array.isArray(list.data.disputes)) disputes = list.data.disputes;
                 window._lastDisputes = disputes;
                 renderDisputes(disputes);
+                // Inner screens (Chats / Deals / Listings / Users)
+                cacheUsers = users || [];
+                cacheDeals = deals || [];
+                cacheDealsByUser = (list.data && Array.isArray(list.data.dealsByUser)) ? list.data.dealsByUser : [];
+                cacheListings = (listingsRes && listingsRes.ok && listingsRes.data && Array.isArray(listingsRes.data.listings)) ? listingsRes.data.listings : [];
+                cacheDirectChats = (directRes && directRes.ok && directRes.data && Array.isArray(directRes.data.chats)) ? directRes.data.chats : [];
+                renderDirectChats(cacheDirectChats);
+                renderDealsByUser(cacheDealsByUser);
+                renderDeals(cacheDeals, dealsViewList);
+                renderListingsView(cacheListings);
+                renderUsersView(cacheUsers);
+                if (openDirectUserId) openDirectChat(openDirectUserId);
                 show(okMsg, "Connected. Showing the latest data from the server.");
               } else {
                 var m = list.data && (list.data.error || list.data.message);
