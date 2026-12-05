@@ -567,6 +567,12 @@
       .approval-row .a-actions { display: flex; gap: 8px; flex: none; }
       .approval-row .a-actions button { padding: 9px 14px; font-size: .92rem; }
       .approval-row .deal-result { flex-basis: 100%; margin: 0; }
+      /* v1.4.18 — status pill in front of a release / refund row (tap
+         the row → the action lives INSIDE the detail). */
+      .approval-row .a-pill { display: inline-block; padding: 9px 12px; border-radius: 8px; font-weight: 700; font-size: .88rem; white-space: nowrap; }
+      .approval-row .a-pill-buyer-confirmed { background: #dcfce7; color: #14532d; border: 1.5px solid #86efac; }
+      .approval-row .a-pill-cancel-requested { background: #fef3c7; color: #92400e; border: 1.5px solid #fcd34d; }
+      .approval-row .a-pill-channel-returned { background: #dcfce7; color: #14532d; border: 1.5px solid #86efac; }
       /* v1.4.17 — Users inner: Chat + Block right in front of each user. */
       .user-card {
         border: 1px solid var(--line); border-radius: 12px;
@@ -899,26 +905,24 @@
 
           <div class="view" id="view-approval">
             <div class="inner-head"><button type="button" class="back-btn" data-back="main" aria-label="Back">←</button><h2>Approval</h2></div>
-            <!-- v1.4.17 — TWO LEVELS (user correction 5 Dec 2026 ~21:23 PKT):
-                 list first (one row per approval: NAME + mobile below,
-                 Approve + Reject in front), tap a row → full detail card
-                 inside #approvalDetailBox below. No Reports section here —
-                 reports live in Chats → Help & Support. -->
+            <!-- v1.4.18 — APPROVAL v2 (user order 5 Dec 2026 ~21:54 PKT,
+                 demo approved ~22:07 PKT; Reject + Refund demos approved
+                 ~22:12 PKT): the Approval screen shows ONLY the list —
+                 one row per deal waiting for the Admin (NAME + mobile
+                 below; Approve + Reject in front of payment-approval
+                 rows; a status pill in front of release / refund rows).
+                 The "Buyer confirmed — ready to release" section and the
+                 "Buyer ne Cancel kiya" section are GONE from this screen
+                 (user crossed them out with a red X) — the release system
+                 and the cancel→refund flow live INSIDE each row's detail
+                 (Approval detail) and, as a re-entry path, in the deal
+                 thread in Chats. No Reports section here — reports live
+                 in Chats → Help & Support. -->
             <div id="approvalListWrap">
               <div class="section">
                 <h3>Payment approvals</h3>
                 <p class="section-note">Buyer ne payment bhej di hai. Kisi row par tap karein to poori detail khulegi. Approve karein to deal start hogi (Pending → Admin Approved). Reject karein to deal wapas negotiating par chali jayegi.</p>
                 <div id="approvalsList"></div>
-              </div>
-              <div class="section">
-                <h3>✓ Buyer confirmed — ready to release</h3>
-                <p class="section-note">Buyer ne Confirm kar diya — channel mil gaya. Release dabate hi payment seller ko milega.</p>
-                <div id="buyerConfirmedList"></div>
-              </div>
-              <div class="section">
-                <h3>Buyer ne Cancel kiya</h3>
-                <p class="section-note">Seller channel wapas le, phir Admin refund kare. Refund button sirf tab dikhega jab seller deal chat mein confirm kare ke channel wapas le liya. WhatsApp par kuch nahi poochhna.</p>
-                <div id="cancelRequestsList"></div>
               </div>
             </div>
             <div id="approvalDetailBox" style="display:none">
@@ -1419,13 +1423,18 @@
           });
         }, 1000);
 
-        /* v1.4.17 — TWO LEVELS (user correction 5 Dec 2026 ~21:23 PKT):
-           the list shows ONE ROW per approval (NAME on the box, MOBILE
-           NUMBER below it, Approve + Reject in front, right side). Tap a
-           row → openApprovalDetail shows the FULL detail card (built by
-           buildApprovalCard, unchanged from the v1.4.16 card: Deal Code,
-           buyer/seller, amount, fee 5%, total, method, sender name/number,
-           screenshot, Approve / Reject / Return-to-Sender). Big cards
+        /* v1.4.18 — TWO LEVELS (user correction 5 Dec 2026 ~21:23 PKT,
+           Approval v2 5 Dec 2026 ~21:54 PKT): the list shows ONE ROW per
+           deal waiting for the Admin (NAME on the box, MOBILE NUMBER
+           below it, Approve + Reject in front for payment approvals, a
+           status pill in front of release / refund rows). Tap a row →
+           openApprovalDetail → renderApprovalDetail dispatches by status
+           (pending-approval → buildApprovalCard, unchanged from the
+           v1.4.16 card: Deal Code, buyer/seller, amount, fee 5%, total,
+           method, sender name/number, screenshot, Approve / Reject /
+           Return-to-Sender; approved / buyer-confirmed → release card;
+           cancel-requested / channel-returned → refund card; done /
+           refunded / negotiating / expired → outcome state). Big cards
            never show directly in the list. */
         function approvalRowName(d) {
           return pickText(d, ["buyerName", "buyer", "buyerEmail"]) || "—";
@@ -1529,16 +1538,46 @@
             card.appendChild(result);
             return card;
         }
+        /* v1.4.18 — the Approval list is the ONLY thing on the Approval
+           screen (user crossed out the release + cancel sections with a
+           red X). It lists every deal waiting for the Admin, one row
+           each: pending-approval rows carry Approve + Reject buttons;
+           buyer-confirmed rows carry a "Ready to release" pill;
+           cancel-requested rows carry a "waiting for seller" pill;
+           channel-returned rows carry a "Refund ready" pill. Tap any
+           row → openApprovalDetail shows the action INSIDE the detail
+           (release card / refund card). This is what the approved
+           Refund demo step 3 shows: the admin opens the detail FROM
+           the Approval list. */
+        function approvalRowPill(st) {
+          if (st === "buyer-confirmed") return "✓ Ready to release";
+          if (st === "cancel-requested") return "Cancel — waiting for seller";
+          if (st === "channel-returned") return "Refund ready";
+          return "";
+        }
         function renderApprovals(approvals) {
           approvalsList.innerHTML = "";
-          if (!Array.isArray(approvals) || approvals.length === 0) {
+          if (!Array.isArray(approvals)) {
+            var empty0 = document.createElement("div");
+            empty0.className = "empty";
+            empty0.textContent = "No payment waiting for approval right now.";
+            approvalsList.appendChild(empty0);
+            return;
+          }
+          var list = approvals.slice();
+          ["buyer-confirmed", "cancel-requested", "channel-returned"].forEach(function (st) {
+            (cacheDeals || []).forEach(function (d) {
+              if (d && d.status === st && !list.some(function (x) { return dealIdOf(x) === dealIdOf(d); })) list.push(d);
+            });
+          });
+          if (list.length === 0) {
             var empty = document.createElement("div");
             empty.className = "empty";
             empty.textContent = "No payment waiting for approval right now.";
             approvalsList.appendChild(empty);
             return;
           }
-          approvals.forEach(function (d) {
+          list.forEach(function (d) {
             if (!d || typeof d !== "object") return;
             var row = document.createElement("div");
             row.className = "approval-row";
@@ -1557,24 +1596,31 @@
             result.setAttribute("aria-live", "polite");
             var acts = document.createElement("div");
             acts.className = "a-actions";
-            var btnApprove = document.createElement("button");
-            btnApprove.type = "button";
-            btnApprove.className = "btn-approve";
-            btnApprove.textContent = "Approve";
-            var btnReject = document.createElement("button");
-            btnReject.type = "button";
-            btnReject.className = "btn-reject";
-            btnReject.textContent = "Reject";
-            btnApprove.addEventListener("click", function (ev) {
-              ev.stopPropagation();
-              runApprovalAction(d, "approve", result, [btnApprove, btnReject]);
-            });
-            btnReject.addEventListener("click", function (ev) {
-              ev.stopPropagation();
-              openRejectReason(d, "reject", result, [btnApprove, btnReject]);
-            });
-            acts.appendChild(btnApprove);
-            acts.appendChild(btnReject);
+            if (d.status === "pending-approval") {
+              var btnApprove = document.createElement("button");
+              btnApprove.type = "button";
+              btnApprove.className = "btn-approve";
+              btnApprove.textContent = "Approve";
+              var btnReject = document.createElement("button");
+              btnReject.type = "button";
+              btnReject.className = "btn-reject";
+              btnReject.textContent = "Reject";
+              btnApprove.addEventListener("click", function (ev) {
+                ev.stopPropagation();
+                runApprovalAction(d, "approve", result, [btnApprove, btnReject]);
+              });
+              btnReject.addEventListener("click", function (ev) {
+                ev.stopPropagation();
+                openRejectReason(d, "reject", result, [btnApprove, btnReject]);
+              });
+              acts.appendChild(btnApprove);
+              acts.appendChild(btnReject);
+            } else {
+              var pill = document.createElement("span");
+              pill.className = "a-pill a-pill-" + d.status;
+              pill.textContent = approvalRowPill(d.status);
+              acts.appendChild(pill);
+            }
             row.appendChild(acts);
             row.appendChild(result);
             row.addEventListener("click", function () { openApprovalDetail(d); });
@@ -1587,9 +1633,7 @@
           document.getElementById("approvalListWrap").style.display = "none";
           var box = document.getElementById("approvalDetailBox");
           box.style.display = "block";
-          var host = document.getElementById("approvalDetailContent");
-          host.innerHTML = "";
-          host.appendChild(buildApprovalCard(d));
+          renderApprovalDetail(d);
           window.scrollTo(0, 0);
         }
         function closeApprovalDetail() {
@@ -1599,116 +1643,206 @@
           renderApprovals(cacheApprovals);
         }
 
-        /* v1.4.16 — Approval screen section (b): buyer confirmed receipt.
-           Green card, READY TO RELEASE badge, "Buyer <name> ne Confirm
-           kar diya — channel mil gaya", Amount / Fee / Seller, green
-           "Release to seller" button → /api/adminrelease. No auto-release
-           anywhere — the admin taps Release here. */
+        /* v1.4.18 — APPROVAL v2 (user order 5 Dec 2026 ~21:54 PKT, demo
+           approved ~22:07 PKT; Reject + Refund demos approved ~22:12 PKT):
+           the Approval screen shows ONLY the list — one row per deal
+           waiting for the Admin. The release system and the cancel→
+           refund flow live INSIDE each row's detail (Approval detail),
+           never as separate sections on the Approval screen. */
         var cacheApprovals = [];
         function refreshApprovalLists() {
           renderApprovals(cacheApprovals);
-          renderBuyerConfirmed(cacheDeals);
-          renderCancelRequests(cacheDeals);
           updateApprovalCount();
-          /* v1.4.17 — if a detail card is open, keep it fresh from the
-             cache; if the deal left pending-approval (approved / rejected
-             / returned) the detail closes back to the list. */
+          /* v1.4.18 — if a detail is open, keep it fresh from the cache.
+             The detail covers the deal's whole in-flight life:
+             pending-approval → approve card; admin-approved /
+             buyer-confirmed → release card (Release gated until the
+             buyer confirms); cancel-requested / channel-returned →
+             refund card; done / cancelled / refunded / negotiating /
+             expired → the outcome state, in the SAME detail. If the
+             deal is gone from the caches, close the detail. */
           if (openApprovalDealId) {
-            var still = (cacheApprovals || []).find(function (x) { return dealIdOf(x) === openApprovalDealId; });
-            if (!still) { closeApprovalDetail(); }
-            else {
-              var host = document.getElementById("approvalDetailContent");
-              if (host) { host.innerHTML = ""; host.appendChild(buildApprovalCard(still)); }
-            }
+            var deal = (cacheDeals || []).find(function (x) { return dealIdOf(x) === openApprovalDealId; })
+              || (cacheApprovals || []).find(function (x) { return dealIdOf(x) === openApprovalDealId; });
+            if (!deal) { closeApprovalDetail(); }
+            else { renderApprovalDetail(deal); }
           }
         }
-        /* v1.4.16: the Approval box counts everything waiting for the
-           admin in the Approval screen: payment approvals + buyer
-           confirmed (ready to release) + cancel requested + channel
-           returned (ready to refund). */
+        /* v1.4.18 — the Approval box counts the rows on the Approval
+           screen: pending payment approvals + buyer-confirmed (release)
+           + cancel-requested / channel-returned (refund). Same set the
+           server counts in /api/adminproblems counts.approvals, so the
+           number never flip-flops between polls. */
         function updateApprovalCount() {
           var el = document.getElementById("countApproval");
           if (!el) return;
-          var n = 0;
-          (cacheApprovals || []).forEach(function () { n++; });
+          var n = (cacheApprovals || []).length;
           (cacheDeals || []).forEach(function (d) {
             if (d && (d.status === "buyer-confirmed" || d.status === "cancel-requested" || d.status === "channel-returned")) n++;
           });
           el.textContent = String(n);
         }
-        function renderBuyerConfirmed(deals) {
-          var host = document.getElementById("buyerConfirmedList");
-          if (!host) return;
-          host.innerHTML = "";
-          var list = (Array.isArray(deals) ? deals : []).filter(function (d) { return d && d.status === "buyer-confirmed"; });
-          if (list.length === 0) {
-            var empty = document.createElement("div");
-            empty.className = "empty";
-            empty.textContent = "Abhi koi deal release ke liye tayyar nahi hai.";
-            host.appendChild(empty);
-            return;
-          }
-          list.forEach(function (d) {
-            var card = document.createElement("div");
-            card.className = "deal-card green-card";
-            var badge = document.createElement("span");
-            badge.className = "ready-badge";
-            badge.textContent = "✓ READY TO RELEASE";
-            card.appendChild(badge);
-            var title = document.createElement("p");
-            title.className = "deal-title";
-            title.textContent = "Deal Code " + (pickText(d, ["dealCode"]) || dealIdOf(d) || "");
-            card.appendChild(title);
-            var buyer = pickText(d, ["buyerName", "buyer", "buyerEmail"]);
-            var note = document.createElement("p");
-            note.className = "release-note";
-            note.textContent = "Buyer " + (buyer || "—") + " ne Confirm kar diya — channel mil gaya";
-            card.appendChild(note);
-            var meta = document.createElement("p");
-            meta.className = "deal-meta";
-            var parts = [];
-            if (d.price !== undefined && d.price !== null) parts.push("Amount: " + fmtAmt(d.price, curOf(d)));
-            if (d.fee !== undefined && d.fee !== null) parts.push("Fee (5%): " + fmtAmt(d.fee, curOf(d)));
-            var seller = pickText(d, ["sellerName", "seller", "sellerEmail"]);
-            if (seller) parts.push("Seller: " + seller);
-            if (d.payMethod) parts.push("Seller method: " + d.payMethod);
-            if (d.paymentMethod) parts.push("Paid via: " + d.paymentMethod);
-            if (d.buyerConfirmedAt) parts.push("Confirmed: " + new Date(d.buyerConfirmedAt).toLocaleString());
-            meta.textContent = parts.join("  •  ");
-            if (parts.length) card.appendChild(meta);
+        /* v1.4.18 — RELEASE CARD (moved inside the Approval detail):
+           appears in the SAME detail screen after Approve. The seller's
+           account (TRC20 / Easypaisa-JazzCash number / Bank IBAN +
+           account, holder name, "Paid via" method) is written BELOW the
+           Release button. SAFETY (locked): the Release button is GATED —
+           it stays disabled with "Waiting for buyer confirmation" until
+           the buyer Confirms receipt (status buyer-confirmed). The
+           server enforces the same gate (/api/adminrelease requires
+           buyer-confirmed). */
+        function buildReleaseCard(d) {
+          var card = document.createElement("div");
+          card.className = "deal-card green-card";
+          var confirmed = d.status === "buyer-confirmed";
+          var badge = document.createElement("span");
+          badge.className = "ready-badge";
+          badge.textContent = confirmed ? "✓ READY TO RELEASE" : "✓ Approved — waiting for buyer";
+          card.appendChild(badge);
+          var title = document.createElement("p");
+          title.className = "deal-title";
+          title.textContent = "Deal Code " + (pickText(d, ["dealCode"]) || dealIdOf(d) || "");
+          card.appendChild(title);
+          var buyer = pickText(d, ["buyerName", "buyer", "buyerEmail"]);
+          var note = document.createElement("p");
+          note.className = "release-note";
+          note.textContent = confirmed
+            ? "Buyer " + (buyer || "—") + " ne Confirm kar diya — channel mil gaya"
+            : "Payment approved — deal start ho gayi. Buyer abhi channel/item check kar raha hai.";
+          card.appendChild(note);
+          var meta = document.createElement("p");
+          meta.className = "deal-meta";
+          var parts = [];
+          if (d.price !== undefined && d.price !== null) parts.push("Amount: " + fmtAmt(d.price, curOf(d)));
+          if (d.fee !== undefined && d.fee !== null) parts.push("Fee (5%): " + fmtAmt(d.fee, curOf(d)));
+          var seller = pickText(d, ["sellerName", "seller", "sellerEmail"]);
+          if (seller) parts.push("Seller: " + seller);
+          if (d.payMethod) parts.push("Seller method: " + d.payMethod);
+          if (d.paymentMethod) parts.push("Paid via: " + d.paymentMethod);
+          if (d.buyerConfirmedAt) parts.push("Confirmed: " + new Date(d.buyerConfirmedAt).toLocaleString());
+          meta.textContent = parts.join("  •  ");
+          if (parts.length) card.appendChild(meta);
+          if (confirmed) {
             var strip = document.createElement("div");
             strip.className = "chat-strip";
             strip.textContent = "Buyer ne Confirm kar diya — " + (pickText(d, ["dealCode"]) || dealIdOf(d) || "");
             card.appendChild(strip);
-            /* v1.4.16 RELEASE CARD (user order 5 Dec 2026 ~20:17 PKT): the
-               seller's account for the payment method, right next to the
-               Release button — Binance USDT (TRC20) address, Easypaisa /
-               JazzCash number, or Bank IBAN + account. Rs. side is
-               flexible (Bank in -> Easypaisa out is fine); Binance USDT
-               is strict (Binance USDT in -> Binance USDT address only). */
-            var acct = sellerPayLine(d);
-            var ab = document.createElement("div");
-            ab.className = "release-acct";
-            ab.textContent = acct ? "💰 " + acct : "⚠ Seller ki payment details nahi mili — Release se pehle seller se details lein.";
-            card.appendChild(ab);
-            var result = document.createElement("div");
-            result.className = "deal-result";
-            result.setAttribute("aria-live", "polite");
+          }
+          var acct = sellerPayLine(d);
+          var ab = document.createElement("div");
+          ab.className = "release-acct";
+          ab.textContent = acct ? "💰 " + acct : "⚠ Seller ki payment details nahi mili — Release se pehle seller se details lein.";
+          card.appendChild(ab);
+          var result = document.createElement("div");
+          result.className = "deal-result";
+          result.setAttribute("aria-live", "polite");
+          if (!confirmed) {
+            var wait = document.createElement("p");
+            wait.className = "section-note";
+            wait.textContent = "⏳ Waiting for buyer confirmation — buyer Confirm karega to Release active ho jayega. Release ONLY after buyer confirms receipt.";
+            card.appendChild(wait);
+          }
+          var btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "btn-release-big";
+          btn.textContent = "Release to seller";
+          btn.disabled = !confirmed;
+          btn.addEventListener("click", function () {
+            btn.disabled = true;
+            postJson("/api/adminrelease", { ownerPin: ownerPin, dealId: dealIdOf(d) }).then(function (r) {
+              btn.disabled = false;
+              if (r.ok && r.data && r.data.ok) {
+                result.className = "deal-result show ok";
+                result.textContent = "Payment released to seller — deal Done.";
+                refreshLists();
+              } else {
+                result.className = "deal-result show err";
+                result.textContent = (r.data && (r.data.error || r.data.message)) || "Release nahi hua — dobara try karein.";
+              }
+            }).catch(function () {
+              btn.disabled = false;
+              result.className = "deal-result show err";
+              result.textContent = "Server nahi mil raha — dobara try karein.";
+            });
+          });
+          card.appendChild(btn);
+          var foot = document.createElement("p");
+          foot.className = "section-note";
+          foot.textContent = "Release dabate hi payment seller ko milega aur deal Done ho jayegi.";
+          card.appendChild(foot);
+          card.appendChild(result);
+          return card;
+        }
+        /* v1.4.18 — CANCEL / REFUND CARD (moved inside the Approval
+           detail — approved Refund demo step 3: the admin opens the
+           detail FROM the Approval list and the "Refund to buyer" button
+           is INSIDE it). 4-step checklist; the Refund button appears
+           ONLY when the seller confirmed in the deal chat that the
+           channel/item was taken back (status channel-returned). Before
+           that, only a waiting note. Full refund = amount + 5% fee.
+           NO WhatsApp anywhere. */
+        function buildCancelCard(d) {
+          var card = document.createElement("div");
+          card.className = "deal-card";
+          var title = document.createElement("p");
+          title.className = "deal-title";
+          title.textContent = "Deal Code " + (pickText(d, ["dealCode"]) || dealIdOf(d) || "");
+          card.appendChild(title);
+          var note = document.createElement("p");
+          note.className = "release-note";
+          note.textContent = d.status === "channel-returned"
+            ? "Seller ne channel wapas le liya — refund ready"
+            : "Buyer ne Cancel kiya — channel wapas lene ka intezar hai";
+          card.appendChild(note);
+          var meta = document.createElement("p");
+          meta.className = "deal-meta";
+          var parts = [];
+          if (d.price !== undefined && d.price !== null) parts.push("Amount: " + fmtAmt(d.price, curOf(d)));
+          if (d.fee !== undefined && d.fee !== null) parts.push("Fee (5%): " + fmtAmt(d.fee, curOf(d)));
+          if (d.total !== undefined && d.total !== null) parts.push("Total (refund): " + fmtAmt(d.total, curOf(d)));
+          var buyer = pickText(d, ["buyerName", "buyer", "buyerEmail"]);
+          if (buyer) parts.push("Buyer: " + buyer);
+          var seller = pickText(d, ["sellerName", "seller", "sellerEmail"]);
+          if (seller) parts.push("Seller: " + seller);
+          if (d.paymentMethod) parts.push("Paid via: " + d.paymentMethod);
+          if (d.paymentSender && (d.paymentSender.name || d.paymentSender.account)) parts.push("Payment sent from: " + (d.paymentSender.name || "—") + " (" + (d.paymentSender.account || d.paymentSender.mobile || "—") + ")");
+          meta.textContent = parts.join("  •  ");
+          if (parts.length) card.appendChild(meta);
+          var steps = document.createElement("div");
+          steps.className = "checklist";
+          var returned = d.status === "channel-returned";
+          var stepTexts = [
+            ["Buyer ne Cancel kiya", true],
+            ["Seller channel wapas le (deal chat mein)", returned],
+            ["Admin refund kare", false],
+            ["Deal cancelled — refunded to buyer", false]
+          ];
+          stepTexts.forEach(function (s) {
+            var row = document.createElement("div");
+            row.className = "check-step " + (s[1] ? "done" : "todo");
+            row.textContent = (s[1] ? "✓ " : "○ ") + s[0];
+            steps.appendChild(row);
+          });
+          card.appendChild(steps);
+          var result = document.createElement("div");
+          result.className = "deal-result";
+          result.setAttribute("aria-live", "polite");
+          if (returned) {
             var btn = document.createElement("button");
             btn.type = "button";
-            btn.className = "btn-release-big";
-            btn.textContent = "Release to seller";
+            btn.className = "btn-refund-big";
+            btn.textContent = "Refund to buyer";
             btn.addEventListener("click", function () {
               btn.disabled = true;
-              postJson("/api/adminrelease", { ownerPin: ownerPin, dealId: dealIdOf(d) }).then(function (r) {
+              postJson("/api/adminrefund", { ownerPin: ownerPin, dealId: dealIdOf(d) }).then(function (r) {
                 btn.disabled = false;
                 if (r.ok && r.data && r.data.ok) {
                   result.className = "deal-result show ok";
-                  result.textContent = "Payment released to seller — deal Done.";
+                  result.textContent = "Refund ho gaya — deal Cancelled (refunded to buyer).";
                   refreshLists();
                 } else {
                   result.className = "deal-result show err";
-                  result.textContent = (r.data && (r.data.error || r.data.message)) || "Release nahi hua — dobara try karein.";
+                  result.textContent = (r.data && (r.data.error || r.data.message)) || "Refund nahi hua — dobara try karein.";
                 }
               }).catch(function () {
                 btn.disabled = false;
@@ -1717,106 +1851,79 @@
               });
             });
             card.appendChild(btn);
-            var foot = document.createElement("p");
-            foot.className = "section-note";
-            foot.textContent = "Release dabate hi payment seller ko milega aur deal Done ho jayegi.";
-            card.appendChild(foot);
-            card.appendChild(result);
-            host.appendChild(card);
-          });
+          } else {
+            var wait = document.createElement("p");
+            wait.className = "section-note";
+            wait.textContent = "Refund button sirf tab dikhega jab seller chat mein confirm kare ke channel wapas le liya.";
+            card.appendChild(wait);
+          }
+          card.appendChild(result);
+          return card;
         }
-        /* v1.4.16 — Approval screen section (c): buyer ne Cancel kiya.
-           4-step checklist (Buyer ne Cancel kiya → Seller channel wapas
-           le (deal chat mein) → Admin refund kare → Deal cancelled).
-           Red "Refund to buyer" button ONLY when status is
-           'channel-returned' (seller ne chat mein confirm kiya). Us se
-           pehle sirf note dikhta hai. NO WhatsApp anywhere. */
-        function renderCancelRequests(deals) {
-          var host = document.getElementById("cancelRequestsList");
+        /* v1.4.18 — outcome state inside the SAME detail (demo step 4):
+           after Release / Refund / Reject the detail shows what happened
+           instead of closing at once. */
+        function buildOutcomeCard(d, msg, pillText, pillClass) {
+          var card = document.createElement("div");
+          card.className = "deal-card";
+          var title = document.createElement("p");
+          title.className = "deal-title";
+          title.textContent = "Deal Code " + (pickText(d, ["dealCode"]) || dealIdOf(d) || "");
+          card.appendChild(title);
+          var res = document.createElement("div");
+          res.className = "deal-result show ok";
+          res.textContent = msg;
+          card.appendChild(res);
+          var badge = document.createElement("span");
+          badge.className = "deal-status " + (pillClass || "");
+          badge.textContent = pillText;
+          card.appendChild(badge);
+          var meta = document.createElement("p");
+          meta.className = "deal-meta";
+          var parts = [];
+          if (d.price !== undefined && d.price !== null) parts.push("Amount: " + fmtAmt(d.price, curOf(d)));
+          if (d.fee !== undefined && d.fee !== null) parts.push("Fee (5%): " + fmtAmt(d.fee, curOf(d)));
+          if (d.total !== undefined && d.total !== null) parts.push("Total: " + fmtAmt(d.total, curOf(d)));
+          var buyer = pickText(d, ["buyerName", "buyer", "buyerEmail"]);
+          if (buyer) parts.push("Buyer: " + buyer);
+          var seller = pickText(d, ["sellerName", "seller", "sellerEmail"]);
+          if (seller) parts.push("Seller: " + seller);
+          meta.textContent = parts.join("  •  ");
+          if (parts.length) card.appendChild(meta);
+          return card;
+        }
+        /* v1.4.18 — the Approval detail (inbox) covers the deal's whole
+           in-flight life, chosen by status. */
+        function renderApprovalDetail(d) {
+          var host = document.getElementById("approvalDetailContent");
           if (!host) return;
           host.innerHTML = "";
-          var list = (Array.isArray(deals) ? deals : []).filter(function (d) { return d && (d.status === "cancel-requested" || d.status === "channel-returned"); });
-          if (list.length === 0) {
-            var empty = document.createElement("div");
-            empty.className = "empty";
-            empty.textContent = "Koi cancel request nahi hai.";
-            host.appendChild(empty);
+          var st = d.status;
+          if (st === "pending-approval") { host.appendChild(buildApprovalCard(d)); return; }
+          if (st === "admin-approved" || st === "buyer-confirmed") {
+            var ok = document.createElement("div");
+            ok.className = "deal-result show ok";
+            ok.textContent = "✓ Approved — deal start ho gayi (Admin Approved).";
+            host.appendChild(ok);
+            host.appendChild(buildReleaseCard(d));
             return;
           }
-          list.forEach(function (d) {
-            var card = document.createElement("div");
-            card.className = "deal-card";
-            var title = document.createElement("p");
-            title.className = "deal-title";
-            title.textContent = "Deal Code " + (pickText(d, ["dealCode"]) || dealIdOf(d) || "");
-            card.appendChild(title);
-            var note = document.createElement("p");
-            note.className = "release-note";
-            note.textContent = "Buyer ne Cancel kiya — channel wapas lene ka intezar hai";
-            card.appendChild(note);
-            var meta = document.createElement("p");
-            meta.className = "deal-meta";
-            var parts = [];
-            if (d.price !== undefined && d.price !== null) parts.push("Amount: " + fmtAmt(d.price, curOf(d)));
-            if (d.total !== undefined && d.total !== null) parts.push("Total (refund): " + fmtAmt(d.total, curOf(d)));
-            var buyer = pickText(d, ["buyerName", "buyer", "buyerEmail"]);
-            if (buyer) parts.push("Buyer: " + buyer);
-            var seller = pickText(d, ["sellerName", "seller", "sellerEmail"]);
-            if (seller) parts.push("Seller: " + seller);
-            meta.textContent = parts.join("  •  ");
-            if (parts.length) card.appendChild(meta);
-            var steps = document.createElement("div");
-            steps.className = "checklist";
-            var returned = d.status === "channel-returned";
-            var stepTexts = [
-              ["Buyer ne Cancel kiya", true],
-              ["Seller channel wapas le (deal chat mein)", returned],
-              ["Admin refund kare", false],
-              ["Deal cancelled — refunded to buyer", false]
-            ];
-            stepTexts.forEach(function (s) {
-              var row = document.createElement("div");
-              row.className = "check-step " + (s[1] ? "done" : "todo");
-              row.textContent = (s[1] ? "✓ " : "○ ") + s[0];
-              steps.appendChild(row);
-            });
-            card.appendChild(steps);
-            var result = document.createElement("div");
-            result.className = "deal-result";
-            result.setAttribute("aria-live", "polite");
-            if (returned) {
-              var btn = document.createElement("button");
-              btn.type = "button";
-              btn.className = "btn-refund-big";
-              btn.textContent = "Refund to buyer";
-              btn.addEventListener("click", function () {
-                btn.disabled = true;
-                postJson("/api/adminrefund", { ownerPin: ownerPin, dealId: dealIdOf(d) }).then(function (r) {
-                  btn.disabled = false;
-                  if (r.ok && r.data && r.data.ok) {
-                    result.className = "deal-result show ok";
-                    result.textContent = "Refund ho gaya — deal Cancelled (refunded to buyer).";
-                    refreshLists();
-                  } else {
-                    result.className = "deal-result show err";
-                    result.textContent = (r.data && (r.data.error || r.data.message)) || "Refund nahi hua — dobara try karein.";
-                  }
-                }).catch(function () {
-                  btn.disabled = false;
-                  result.className = "deal-result show err";
-                  result.textContent = "Server nahi mil raha — dobara try karein.";
-                });
-              });
-              card.appendChild(btn);
-            } else {
-              var wait = document.createElement("p");
-              wait.className = "section-note";
-              wait.textContent = "Refund button sirf tab dikhega jab seller chat mein confirm kare ke channel wapas le liya.";
-              card.appendChild(wait);
-            }
-            card.appendChild(result);
-            host.appendChild(card);
-          });
+          if (st === "cancel-requested" || st === "channel-returned") { host.appendChild(buildCancelCard(d)); return; }
+          if (st === "done") { host.appendChild(buildOutcomeCard(d, "✓ Payment released to seller — deal Done.", "Completed", "st-done")); return; }
+          if (st === "cancelled" || st === "refunded") { host.appendChild(buildOutcomeCard(d, "✓ Payment Back — full refund to buyer (amount + 5% fee).", "Cancelled / Refunded", "st-cancelled")); return; }
+          if (st === "negotiating") { host.appendChild(buildOutcomeCard(d, "Payment rejected — deal back to negotiating. Buyer ko reason dikhega; buyer dobara payment bhej sakta hai.", "Payment rejected", "")); return; }
+          if (st === "expired") { host.appendChild(buildOutcomeCard(d, "Deal ka time khatam — deal expire ho gayi. Payment hold hai, auto-release nahi hui.", "Expired", "st-expired")); return; }
+          var g = document.createElement("div");
+          g.className = "deal-card";
+          var t = document.createElement("p");
+          t.className = "deal-title";
+          t.textContent = "Deal Code " + (pickText(d, ["dealCode"]) || dealIdOf(d) || "");
+          g.appendChild(t);
+          var m = document.createElement("p");
+          m.className = "deal-meta";
+          m.textContent = "Status: " + (d.status || "—");
+          g.appendChild(m);
+          host.appendChild(g);
         }
         function currentView() {
           var found = "main";
@@ -2738,6 +2845,79 @@
               bR.addEventListener("click", function () { openRejectReason(d, "reject", result, [bA, bR, bT]); });
               bT.addEventListener("click", function () { openRejectReason(d, "return", result, [bA, bR, bT]); });
               acts.appendChild(bA); acts.appendChild(bR); acts.appendChild(bT);
+            } else if (d.status === "admin-approved" || d.status === "buyer-confirmed") {
+              /* v1.4.18 — re-entry path: the release system also lives in
+                 the deal thread (Chats), so a deal approved earlier can
+                 still be released after the buyer confirms, even if the
+                 admin closed the Approval detail. Same gate as the
+                 detail: Release stays disabled until buyer-confirmed. */
+              var resultRel = document.getElementById("inboxThreadResult");
+              var acct = document.createElement("div");
+              acct.className = "release-acct";
+              var line = sellerPayLine(d);
+              acct.textContent = line ? "💰 " + line : "⚠ Seller ki payment details nahi mili — Release se pehle seller se details lein.";
+              acts.appendChild(acct);
+              var bRel = document.createElement("button");
+              bRel.type = "button"; bRel.className = "btn-release-big"; bRel.textContent = "Release to seller";
+              if (d.status !== "buyer-confirmed") {
+                bRel.disabled = true;
+                var waitRel = document.createElement("p");
+                waitRel.className = "section-note";
+                waitRel.textContent = "⏳ Waiting for buyer confirmation — buyer Confirm karega to Release active ho jayega.";
+                acts.appendChild(waitRel);
+              }
+              bRel.addEventListener("click", function () {
+                bRel.disabled = true;
+                postJson("/api/adminrelease", { ownerPin: ownerPin, dealId: dealIdOf(d) }).then(function (r) {
+                  bRel.disabled = false;
+                  if (r.ok && r.data && r.data.ok) {
+                    resultRel.className = "deal-result show ok";
+                    resultRel.textContent = "Payment released to seller — deal Done.";
+                    openInboxThread(openInboxDealId);
+                  } else {
+                    resultRel.className = "deal-result show err";
+                    resultRel.textContent = (r.data && (r.data.error || r.data.message)) || "Release nahi hua — dobara try karein.";
+                  }
+                }).catch(function () {
+                  bRel.disabled = false;
+                  resultRel.className = "deal-result show err";
+                  resultRel.textContent = REACH_ERROR;
+                });
+              });
+              acts.appendChild(bRel);
+            } else if (d.status === "cancel-requested" || d.status === "channel-returned") {
+              /* v1.4.18 — re-entry path for the refund flow: same gate as
+                 the detail — Refund only after the seller confirmed in
+                 the deal chat that the channel/item was taken back. */
+              var resultRef = document.getElementById("inboxThreadResult");
+              if (d.status === "channel-returned") {
+                var bRef = document.createElement("button");
+                bRef.type = "button"; bRef.className = "btn-refund-big"; bRef.textContent = "Refund to buyer";
+                bRef.addEventListener("click", function () {
+                  bRef.disabled = true;
+                  postJson("/api/adminrefund", { ownerPin: ownerPin, dealId: dealIdOf(d) }).then(function (r) {
+                    bRef.disabled = false;
+                    if (r.ok && r.data && r.data.ok) {
+                      resultRef.className = "deal-result show ok";
+                      resultRef.textContent = "Refund ho gaya — deal Cancelled (refunded to buyer).";
+                      openInboxThread(openInboxDealId);
+                    } else {
+                      resultRef.className = "deal-result show err";
+                      resultRef.textContent = (r.data && (r.data.error || r.data.message)) || "Refund nahi hua — dobara try karein.";
+                    }
+                  }).catch(function () {
+                    bRef.disabled = false;
+                    resultRef.className = "deal-result show err";
+                    resultRef.textContent = REACH_ERROR;
+                  });
+                });
+                acts.appendChild(bRef);
+              } else {
+                var waitRef = document.createElement("p");
+                waitRef.className = "section-note";
+                waitRef.textContent = "Buyer ne Cancel kiya — Refund button sirf tab dikhega jab seller chat mein confirm kare ke channel wapas le liya.";
+                acts.appendChild(waitRef);
+              }
             }
           }).catch(function () {
             document.getElementById("inboxThreadResult").className = "deal-result show err";
