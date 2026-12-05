@@ -67,8 +67,8 @@ const AUTO_RELEASE_AFTER_7_DAYS = process.env.AUTO_RELEASE_AFTER_7_DAYS === '1';
 const OWNER_PIN = process.env.OWNER_PIN || '';
 // App version the server expects (v1.4.9). The panel flags any account
 // whose app reports an older versionCode via /api/mydeals.
-const SERVER_APP_VERSION_CODE = 22; /* v1.4.17: matches app versionCode 22 */
-const SERVER_APP_VERSION_NAME = '1.4.17';
+const SERVER_APP_VERSION_CODE = 23; /* v1.4.18: matches app versionCode 23 */
+const SERVER_APP_VERSION_NAME = '1.4.18';
 
 const DEFAULT_SETTINGS = { appName: 'Trusted Deal', appEmail: '', currency: 'Rs.' };
 // Normalises a partial/empty db.json (e.g. the repo's `{}` seed): every missing
@@ -1118,9 +1118,10 @@ const routes = {
     return { ok: true, serverOk: true, serverVersion: { code: SERVER_APP_VERSION_CODE, name: SERVER_APP_VERSION_NAME },
       problems, issues: db.issues.filter(i => !i.resolved).sort((a, c) => c.createdAt - a.createdAt),
       counts: { users: verifiedUsers().length, deals: db.deals.length, pendingApprovals: db.deals.filter(d => d.status === 'pending-approval').length,
-        /* v1.4.16: Approval box = everything needing Admin action in the
+        /* v1.4.18: Approval box = everything needing Admin action in the
            Approval screen — pending payment approvals + buyer-confirmed
-           (release) + cancel-requested / channel-returned (refund). */
+           (release) + cancel-requested / channel-returned (refund). The
+           Approval list shows exactly these rows (one row each). */
         approvals: db.deals.filter(d => ['pending-approval', 'buyer-confirmed', 'cancel-requested', 'channel-returned'].includes(d.status)).length,
         supportOpen: db.supportRequests.filter(x => x.status === 'open').length } };
   },
