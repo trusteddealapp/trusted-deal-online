@@ -60,12 +60,15 @@ function validatePayDetails(method, pd) { // returns an error string, or null wh
   const m = normPayMethod(method);
   if (!pd || typeof pd !== 'object') return 'Payment details zaroori hain — "Receive payment on" mein apni details bharein.';
   const need = (k) => String(pd[k] || '').trim();
+  // v1.4.25 — required * markers (user order, demo Done 6 Dec ~16:09 PKT):
+  // Bank needs holderName + bankName + IBAN; account number is OPTIONAL.
+  // Binance USDT needs the TRC20 address only; holder name is OPTIONAL.
   if (m === 'Bank Transfer') {
-    if (!need('holderName') || !need('bankName') || !need('iban') || !need('accountNumber')) return 'Bank details poori bharein — Account holder name, Bank name, IBAN aur Account number sab zaroori hain.';
+    if (!need('holderName') || !need('bankName') || !need('iban')) return 'Bank details poori bharein — Account holder name, Bank name aur IBAN zaroori hain. Account number optional hai.';
   } else if (m === 'Easypaisa' || m === 'JazzCash') {
     if (!need('holderName') || !need('accountNumber')) return m + ' details poori bharein — Account holder name aur Account / Mobile number zaroori hain.';
   } else if (m === 'Binance USDT') {
-    if (!need('holderName') || !need('usdtAddress')) return 'Binance USDT details poori bharein — Account holder name aur Binance USDT (TRC20) address zaroori hain.';
+    if (!need('usdtAddress')) return 'Binance USDT details poori bharein — Binance USDT (TRC20) address zaroori hai. Holder name optional hai.';
   } else return 'Payment method chunein: Easypaisa, JazzCash, Binance USDT ya Bank Transfer.';
   return null;
 }
@@ -81,8 +84,8 @@ const AUTO_RELEASE_AFTER_7_DAYS = process.env.AUTO_RELEASE_AFTER_7_DAYS === '1';
 const OWNER_PIN = process.env.OWNER_PIN || '';
 // App version the server expects (v1.4.9). The panel flags any account
 // whose app reports an older versionCode via /api/mydeals.
-const SERVER_APP_VERSION_CODE = 29; /* v1.4.24: matches app versionCode 29 */
-const SERVER_APP_VERSION_NAME = '1.4.24';
+const SERVER_APP_VERSION_CODE = 30; /* v1.4.25: matches app versionCode 30 */
+const SERVER_APP_VERSION_NAME = '1.4.25';
 
 const DEFAULT_SETTINGS = { appName: 'Trusted Deal', appEmail: '', currency: 'Rs.' };
 // Normalises a partial/empty db.json (e.g. the repo's `{}` seed): every missing
@@ -835,11 +838,11 @@ const routes = {
     const ref = String(b.paymentRef || '').trim();
     // v1.4.12 LOCKED (user 17:12 PKT): sender account/mobile number is MUST —
     // changeable (0310 Easypaisa / 0311 JazzCash) but never empty.
-    const senderAcc = String(b.senderAccount || b.senderMobile || '').trim();
     // v1.4.23: NO sender account for Binance USDT — TRC20 may come from
     // ANY account (user rule, 6 Dec ~11:21 PKT), so the app sends none
     // and the server must not require it. Rs. methods still require it;
     // the app auto-sends the buyer's registered mobile (no typing).
+    const senderAcc = String(b.senderAccount || b.senderMobile || '').trim();
     if (method !== 'Binance USDT' && !senderAcc) return { ok: false, error: 'Sender account / mobile number likhna zaroori hai.' };
     // Payment screenshot proof (v1.4.9, demo-approved): the app sends a
     // downscaled JPEG data URL; the server stores it so the Admin Panel
@@ -1145,10 +1148,12 @@ const routes = {
       problems, issues: db.issues.filter(i => !i.resolved).sort((a, c) => c.createdAt - a.createdAt),
       counts: { users: verifiedUsers().length, deals: db.deals.length, pendingApprovals: db.deals.filter(d => d.status === 'pending-approval').length,
         /* v1.4.18: Approval box = everything needing Admin action in the
-           Approval screen — pending payment approvals + buyer-confirmed
-           (release) + cancel-requested / channel-returned (refund). The
-           Approval list shows exactly these rows (one row each). */
-        approvals: db.deals.filter(d => ['pending-approval', 'buyer-confirmed', 'cancel-requested', 'channel-returned'].includes(d.status)).length,
+           Approval screen — pending payment approvals + admin-approved
+           (v1.4.25: approved deals STAY in Approval until the deal is
+           done — they used to vanish) + buyer-confirmed (release) +
+           cancel-requested / channel-returned (refund). The Approval
+           list shows exactly these rows (one row each). */
+        approvals: db.deals.filter(d => ['pending-approval', 'admin-approved', 'buyer-confirmed', 'cancel-requested', 'channel-returned'].includes(d.status)).length,
         supportOpen: db.supportRequests.filter(x => x.status === 'open').length } };
   },
   'POST /api/adminissues': (b) => {
