@@ -84,8 +84,8 @@ const AUTO_RELEASE_AFTER_7_DAYS = process.env.AUTO_RELEASE_AFTER_7_DAYS === '1';
 const OWNER_PIN = process.env.OWNER_PIN || '';
 // App version the server expects (v1.4.9). The panel flags any account
 // whose app reports an older versionCode via /api/mydeals.
-const SERVER_APP_VERSION_CODE = 36; /* v1.4.31: matches app versionCode 36 */
-const SERVER_APP_VERSION_NAME = '1.4.31';
+const SERVER_APP_VERSION_CODE = 37; /* v1.4.32: matches app versionCode 37 */
+const SERVER_APP_VERSION_NAME = '1.4.32';
 
 const DEFAULT_SETTINGS = { appName: 'Trusted Deal', appEmail: '', currency: 'Rs.' };
 // Normalises a partial/empty db.json (e.g. the repo's `{}` seed): every missing
@@ -376,7 +376,7 @@ function dealPublic(d) {
     payMethod: normPayMethod(d.payMethod) || null,
     payDetails: undefined,
     disclaimer7Days: '7 din ke baad app zimmedar nahi hoga.',
-    disclaimerAfterDone: 'Deal mukammal hone ke baad agar baad mein koi masla aaye, ya seller channel wapas le le, to is ka zimmedar app nahi hoga.',
+    disclaimerAfterDone: 'Deal mukammal hone ke baad agar baad mein koi masla aaye, ya seller item wapas le le, to is ka zimmedar app nahi hoga.',
     checkEndsInMs: d.checkEndsAt ? Math.max(0, d.checkEndsAt - now()) : null,
     approvalExpiresInMs: (d.status === 'pending-approval' && d.approvalExpiresAt) ? Math.max(0, d.approvalExpiresAt - now()) : null,
     paymentWindowExpiresAt: paymentWindowExpiresAtOf(d),
@@ -606,7 +606,7 @@ const routes = {
     const l = { id: uid(), sellerId: me.id, platform: b.platform || 'youtube',
       channelName: String(b.channelName || '').trim(), subscribers: +b.subscribers || 0,
       price: +b.price || 0, currency: b.currency || 'Rs.', status: 'listed', createdAt: now() };
-    if (!l.channelName || !l.price) return { ok: false, error: 'Channel name aur price zaroori hain.' };
+    if (!l.channelName || !l.price) return { ok: false, error: 'Item name aur price zaroori hain.' };
     db.listings.push(l); saveDb(); return { ok: true, listing: l };
   },
   'GET /api/listlistings': () => ({ ok: true, listings: db.listings.filter(l => l.status === 'listed').map(l => ({ ...l, seller: pubUser(db.users.find(u => u.id === l.sellerId)) })) }),
@@ -755,8 +755,8 @@ const routes = {
       d.status = 'cancel-requested';
       d.cancel = { by: 'buyer', reason: String(b.reason || '').slice(0, 300), refund: d.total || 0, at: now() };
       saveDb();
-      if (d.chatId) db.messages.push({ id: uid(), chatId: d.chatId, senderId: 'system', text: 'Buyer ne Cancel dabba diya — seller deal chat mein "Channel wapas le liya" dabaye, phir Admin buyer ko FULL refund dega (' + normCurrency(d.currency) + ' ' + (d.total || 0) + ', amount + 5% fee, 24 ghante mein).', type: 'system', createdAt: now() });
-      dealThreadMessage(d, 'system', 'Buyer ne Cancel kiya — seller channel wapas le, phir Admin refund karega.', 'system');
+      if (d.chatId) db.messages.push({ id: uid(), chatId: d.chatId, senderId: 'system', text: 'Buyer ne Cancel dabba diya — seller deal chat mein "Item wapas le liya" dabaye, phir Admin buyer ko FULL refund dega (' + normCurrency(d.currency) + ' ' + (d.total || 0) + ', amount + 5% fee, 24 ghante mein).', type: 'system', createdAt: now() });
+      dealThreadMessage(d, 'system', 'Buyer ne Cancel kiya — seller item wapas le, phir Admin refund karega.', 'system');
       saveDb(); return { ok: true, deal: dealPublic(d) };
     }
     const refund = (d.status === 'pending-approval' || d.status === 'admin-approved') ? (d.total || 0) : 0;
@@ -866,7 +866,7 @@ const routes = {
     d.paymentSenderMismatch = !senderMatchesBuyer(buyerU, d.paymentSender);
     d.paymentReturned = false; d.paymentReturnTo = null; d.paymentReturnAt = null;
     saveDb();
-    if (d.chatId) db.messages.push({ id: uid(), chatId: d.chatId, senderId: 'system', text: 'Buyer ne payment bhej di hai (' + d.paymentMethod + ')' + (d.paymentSenderMismatch ? ' — ⚠ sender buyer ke apne account se match nahi kar raha, Admin check karega.' : '') + ' Admin approval ka intezar hai (1 ghanta) — tab tak seller channel na de.', type: 'payment', createdAt: now() });
+    if (d.chatId) db.messages.push({ id: uid(), chatId: d.chatId, senderId: 'system', text: 'Buyer ne payment bhej di hai (' + d.paymentMethod + ')' + (d.paymentSenderMismatch ? ' — ⚠ sender buyer ke apne account se match nahi kar raha, Admin check karega.' : '') + ' Admin approval ka intezar hai (1 ghanta) — tab tak seller item na de.', type: 'payment', createdAt: now() });
     dealThreadMessage(d, 'system', 'Buyer ne payment report ki: ' + d.paymentMethod + (d.paymentRef ? ' • Txn ' + d.paymentRef : ' • Txn ID screenshot mein hai') + ' • Total ' + normCurrency(d.currency) + ' ' + d.total + ' (amount ' + normCurrency(d.currency) + ' ' + d.price + ' + fee ' + normCurrency(d.currency) + ' ' + d.fee + ') • Sender: ' + (d.paymentSender.name || '—') + ' (' + (d.paymentSender.account || d.paymentSender.mobile || '—') + ')' + (d.paymentSenderMismatch ? ' • ⚠ sender buyer ke apne account se match nahi kar raha' : ''), 'payment');
     saveDb();
     return { ok: true, deal: dealPublic(d) };
@@ -883,8 +883,8 @@ const routes = {
     if (d.paymentSenderMismatch) return { ok: false, error: 'Sender mismatch — payment buyer ke apne account se nahi aayi. Approve nahi ho sakti. Reject / Return to sender karein.' };
     d.status = 'admin-approved'; d.paymentHeld = true; d.approvedAt = now(); d.approvalExpiresAt = null;
     d.checkEndsAt = now() + (Math.min(Math.max(+d.dealDurationHours || 168, 1), 720) * 3600 * 1000); saveDb();
-    dealThreadMessage(d, 'admin', 'Maine approve kar diya — Payment mil gaya. Seller channel + login de do, buyer check karega.', 'text');
-    if (d.chatId) db.messages.push({ id: uid(), chatId: d.chatId, senderId: 'system', text: 'Admin Approved — deal start ho gayi. Payment Trusted Deal ke paas hold hai. Seller channel + login dega, buyer check karega.', type: 'payment', createdAt: now() });
+    dealThreadMessage(d, 'admin', 'Maine approve kar diya — Payment mil gaya. Seller item + login de do, buyer check karega.', 'text');
+    if (d.chatId) db.messages.push({ id: uid(), chatId: d.chatId, senderId: 'system', text: 'Admin Approved — deal start ho gayi. Payment Trusted Deal ke paas hold hai. Seller item + login dega, buyer check karega.', type: 'payment', createdAt: now() });
     saveDb();
     return { ok: true, deal: dealPublic(d) };
   },
@@ -930,7 +930,7 @@ const routes = {
     const d = getDeal(b.dealId); if (!d) return { ok: false, error: 'Deal nahi mili.' };
     if (d.status !== 'negotiating') return { ok: false, error: 'Deal is stage par nahi hai.' };
     d.status = 'checking-7-day'; d.paymentHeld = true; d.paidAt = now(); d.checkEndsAt = now() + SEVEN_DAYS_MS; saveDb();
-    db.messages.push({ id: uid(), chatId: d.chatId, senderId: 'system', text: 'Payment Trusted Deal ke paas hold hai. Seller channel dega, buyer 7 din check karega.', type: 'payment', createdAt: now() }); saveDb();
+    db.messages.push({ id: uid(), chatId: d.chatId, senderId: 'system', text: 'Payment Trusted Deal ke paas hold hai. Seller item dega, buyer 7 din check karega.', type: 'payment', createdAt: now() }); saveDb();
     return { ok: true, deal: dealPublic(d) };
   },
   // Buyer taps 'Channel Deal Confirm' (Done) -> payment released to seller.
@@ -949,7 +949,7 @@ const routes = {
     if (expireCheckTimer(d)) return { ok: false, error: 'Deal ka time khatam ho gaya — deal expire ho gayi.' };
     if (!['admin-approved', 'checking-7-day'].includes(d.status)) return { ok: false, error: 'Deal check stage par nahi hai.' };
     d.status = 'buyer-confirmed'; d.buyerConfirmedAt = now(); saveDb();
-    db.messages.push({ id: uid(), chatId: d.chatId, senderId: 'system', text: 'Buyer ne Confirm kar diya — channel mil gaya. Admin ab payment seller ko release karega.', type: 'system', createdAt: now() }); saveDb();
+    db.messages.push({ id: uid(), chatId: d.chatId, senderId: 'system', text: 'Buyer ne Confirm kar diya — item mil gaya. Admin ab payment seller ko release karega.', type: 'system', createdAt: now() }); saveDb();
     dealThreadMessage(d, 'system', 'Buyer ne Confirm kar diya — ' + (d.dealCode || d.id), 'system');
     saveDb();
     return { ok: true, deal: dealPublic(d) };
@@ -963,11 +963,39 @@ const routes = {
   'POST /api/sellerreturn': (b) => {
     const me = auth(null, b); if (!me) return { ok: false, error: 'Login karein.' }; const bc = blockedCheck(me); if (bc) return bc;
     const d = getDeal(b.dealId); if (!d) return { ok: false, error: 'Deal nahi mili.' };
-    if (d.sellerId !== me.id) return { ok: false, error: 'Sirf seller channel wapas le sakta hai.' };
-    if (d.status !== 'cancel-requested') return { ok: false, error: 'Is deal mein channel wapas lene ka step nahi hai.' };
+    if (d.sellerId !== me.id) return { ok: false, error: 'Sirf seller item wapas le sakta hai.' };
+    if (d.status !== 'cancel-requested') return { ok: false, error: 'Is deal mein item wapas lene ka step nahi hai.' };
     d.status = 'channel-returned'; d.sellerReturnedAt = now(); saveDb();
-    if (d.chatId) db.messages.push({ id: uid(), chatId: d.chatId, senderId: 'system', text: 'Seller ne channel wapas le liya. Admin ab buyer ko FULL refund dega (' + normCurrency(d.currency) + ' ' + ((d.cancel && d.cancel.refund) || d.total || 0) + ', amount + 5% fee, 24 ghante mein).', type: 'system', createdAt: now() }); saveDb();
-    dealThreadMessage(d, 'system', 'Seller ne channel wapas le liya — Admin refund karega.', 'system');
+    if (d.chatId) db.messages.push({ id: uid(), chatId: d.chatId, senderId: 'system', text: 'Seller ne item wapas le liya. Admin ab buyer ko FULL refund dega (' + normCurrency(d.currency) + ' ' + ((d.cancel && d.cancel.refund) || d.total || 0) + ', amount + 5% fee, 24 ghante mein).', type: 'system', createdAt: now() }); saveDb();
+    dealThreadMessage(d, 'system', 'Seller ne item wapas le liya — Admin refund karega.', 'system');
+    saveDb();
+    return { ok: true, deal: dealPublic(d) };
+  },
+  // v1.4.32 — BUYER REFUND ACCOUNT (user order 7 Dec 2026 ~03:18 PKT,
+  // LOCKED RULE): after the buyer cancels, he sends the account number
+  // — the SAME account he paid from — on the Refund Account form that
+  // opens right after Cancel. Wrong account = 10% fine on the refund.
+  // TRC20 EXCEPTION: Binance USDT — ANY TRC20 address is fine, no fine
+  // even if different — but the TRC20 option must still be offered.
+  // The account lands in the Admin Panel Approval detail (refund card),
+  // next to the Refund button — the admin is notified there (the deal
+  // is already counted in counts.approvals as cancel-requested /
+  // channel-returned). Only the buyer, only on a cancelled-after-
+  // approval deal; name + number are BOTH required (red * in the form).
+  'POST /api/refundaccount': (b) => {
+    const me = auth(null, b); if (!me) return { ok: false, error: 'Login karein.' }; const bc = blockedCheck(me); if (bc) return bc;
+    const d = getDeal(b.dealId); if (!d) return { ok: false, error: 'Deal nahi mili.' };
+    if (d.buyerId !== me.id) return { ok: false, error: 'Sirf buyer refund account bhej sakta hai.' };
+    if (!['cancel-requested', 'channel-returned'].includes(d.status)) return { ok: false, error: 'Is stage par refund account nahi bheja ja sakta.' };
+    const method = String(b.method || '').trim();
+    if (!['Easypaisa', 'JazzCash', 'Bank Transfer', 'Binance USDT'].includes(method)) return { ok: false, error: 'Payment method chunein.' };
+    const holderName = String(b.holderName || '').trim();
+    const accountNumber = String(b.accountNumber || '').trim();
+    if (!holderName || !accountNumber) return { ok: false, error: 'Account Holder Name aur Account Number dono zaroori hain.' };
+    d.refundAccount = { method, holderName, accountNumber, at: now() };
+    saveDb();
+    if (d.chatId) db.messages.push({ id: uid(), chatId: d.chatId, senderId: 'system', text: 'Buyer ne refund account bhej diya (' + method + '). Admin refund karega.', type: 'system', createdAt: now() });
+    dealThreadMessage(d, 'system', 'Buyer ne refund account bhej diya (' + method + ').', 'system');
     saveDb();
     return { ok: true, deal: dealPublic(d) };
   },
@@ -1034,10 +1062,19 @@ const routes = {
   'POST /api/adminrefund': (b) => {
     if (!OWNER_PIN || b.ownerPin !== OWNER_PIN) return { ok: false, error: 'Owner PIN ghalat hai.' };
     const d = getDeal(b.dealId); if (!d) return { ok: false, error: 'Deal nahi mili.' };
-    if (d.status !== 'channel-returned') return { ok: false, error: 'Deal channel-returned stage par nahi hai — pehle seller channel wapas le.' };
+    if (d.status !== 'channel-returned') return { ok: false, error: 'Deal refund stage par nahi hai — pehle seller item wapas le.' };
+    /* v1.4.32 (user order 7 Dec 2026 ~03:37 PKT — REVERSAL, supersedes
+       the 03:08 deduction rule): on cancel after payment the buyer gets
+       back EXACTLY what he paid — FULL refund (amount + 5% fee), no
+       deduction, regardless of fault. There is ONE refund option only
+       (Full Refund), so /api/adminrefund refunds in full only — no pick.
+       The Confirm — Payment Sent tap is what calls this endpoint; it
+       records the refunded amount + method + timestamp on d.cancel, and
+       the system message below is the buyer's notification. */
     const refund = (d.cancel && d.cancel.refund) || d.total || 0;
+    const refundMethod = (d.refundAccount && d.refundAccount.method) || d.paymentMethod || null;
     d.status = 'refunded'; d.paymentHeld = false;
-    d.cancel = { ...(d.cancel || {}), by: 'buyer', refund, at: (d.cancel && d.cancel.at) || now(), refundedAt: now() };
+    d.cancel = { ...(d.cancel || {}), by: 'buyer', refund, refundMethod, at: (d.cancel && d.cancel.at) || now(), refundedAt: now() };
     saveDb();
     const l = db.listings.find(x => x.id === d.listingId); if (l && l.status === 'in-deal') l.status = 'listed'; saveDb();
     db.messages.push({ id: uid(), chatId: d.chatId, senderId: 'system', text: 'Admin ne buyer ko FULL refund kar diya (' + normCurrency(d.currency) + ' ' + refund + ', amount + 5% fee). Deal cancel ho gayi.', type: 'system', createdAt: now() }); saveDb();
@@ -1157,8 +1194,15 @@ const routes = {
            (v1.4.25: approved deals STAY in Approval until the deal is
            done — they used to vanish) + buyer-confirmed (release) +
            cancel-requested / channel-returned (refund). The Approval
-           list shows exactly these rows (one row each). */
-        approvals: db.deals.filter(d => ['pending-approval', 'admin-approved', 'buyer-confirmed', 'cancel-requested', 'channel-returned'].includes(d.status)).length,
+           list shows exactly these rows (one row each).
+           v1.4.32 — APPROVAL PERSISTENCE (user order 7 Dec ~03:52 PKT):
+           a deal stays in Approval through EVERY non-terminal state,
+           including rejected-awaiting-repayment (negotiating WITH a
+           reject reason — the buyer can re-pay; a fresh report clears
+           the reason). ONLY a terminal state (done / cancelled /
+           refunded / expired) leaves Approval. A plain negotiating
+           deal (never reported, no reason) is NOT counted. */
+        approvals: db.deals.filter(d => ['pending-approval', 'admin-approved', 'buyer-confirmed', 'cancel-requested', 'channel-returned'].includes(d.status) || (d.status === 'negotiating' && d.paymentRejectReason)).length,
         supportOpen: db.supportRequests.filter(x => x.status === 'open').length } };
   },
   'POST /api/adminissues': (b) => {
