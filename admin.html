@@ -594,6 +594,14 @@
       .approval-row .a-pill-buyer-confirmed { background: #dcfce7; color: #14532d; border: 1.5px solid #86efac; }
       .approval-row .a-pill-cancel-requested { background: #fef3c7; color: #92400e; border: 1.5px solid #fcd34d; }
       .approval-row .a-pill-channel-returned { background: #dcfce7; color: #14532d; border: 1.5px solid #86efac; }
+      /* v1.4.25 — Approval rows are profile boxes (approved demo):
+         avatar + NAME + MOBILE NUMBER + EMAIL + Deal code/amount, all
+         in one queue. Approved deals stay with a green pill. */
+      .approval-row .a-avatar { flex: none; }
+      .approval-row .a-email { color: var(--muted); font-size: .9rem; margin-top: 2px; word-break: break-all; }
+      .approval-row .a-deal { font-weight: 700; font-size: .95rem; margin-top: 6px; }
+      .approval-row .a-deal .a-code { color: var(--purple); }
+      .approval-row .a-pill-admin-approved { background: #dcfce7; color: #14532d; border: 1.5px solid #86efac; }
       /* v1.4.17 — Users inner: Chat + Block right in front of each user. */
       .user-card {
         border: 1px solid var(--line); border-radius: 12px;
@@ -795,6 +803,30 @@
         margin-top: 12px;
       }
       .release-acct { background: #eef7ee; border: 1.5px solid #a6e9c5; border-radius: 12px; padding: 11px 13px; margin: 10px 0; font-weight: 700; font-size: .95rem; color: #14532d; }
+      /* v1.4.25 — Release payout box (approved demo): header, method,
+         seller name, then the account number / IBAN with a Copy button.
+         Binance shows big "Binance USDT", big "TRC20" on its own line,
+         then the bare address + Copy (Copy copies ONLY the address).
+         Release timer sits right beside the READY badge. */
+      .release-head { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 8px; }
+      .release-head .ready-badge { margin-bottom: 0; }
+      .release-timer { display: inline-block; background: #fef3c7; color: #92400e; border: 1.5px solid #fcd34d; border-radius: 999px; padding: 5px 12px; font-weight: 800; font-size: .82rem; white-space: nowrap; }
+      .release-timer.over { background: #fee2e2; color: #991b1b; border-color: #fca5a5; }
+      .profile-head { display: flex; gap: 12px; align-items: center; margin: 4px 0 10px; }
+      .profile-head .p-who { flex: 1; min-width: 0; text-align: left; }
+      .profile-head .p-name { font-weight: 800; font-size: 1.05rem; }
+      .profile-head .p-sub { color: var(--muted); font-size: .9rem; margin-top: 2px; word-break: break-all; }
+      .profile-head .p-pill { flex: none; background: #dcfce7; color: #14532d; border: 1.5px solid #86efac; border-radius: 999px; padding: 6px 12px; font-weight: 800; font-size: .85rem; }
+      .payout-box { background: #eef7ee; border: 1.5px solid #a6e9c5; border-radius: 12px; padding: 12px 13px; margin: 10px 0; }
+      .payout-box h4 { color: var(--purple); margin: 0 0 8px; font-size: 1.05rem; }
+      .payout-method { font-weight: 800; font-size: 1.15rem; }
+      .payout-big { font-weight: 800; font-size: 1.35rem; }
+      .payout-name { font-weight: 800; font-size: 1.05rem; }
+      .payout-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 6px; }
+      .payout-val { font-weight: 700; font-size: 1rem; word-break: break-all; }
+      .payout-val.mono { font-family: monospace; font-size: .92rem; }
+      .payout-opt { color: var(--muted); font-size: .88rem; margin-top: 8px; }
+      .copy-btn { flex: none; background: var(--purple); color: #fff; border: 0; border-radius: 8px; padding: 8px 14px; font-weight: 800; font-size: .9rem; cursor: pointer; }
       .release-note {
         text-align: center;
         color: var(--muted);
@@ -1396,14 +1428,103 @@
            NOT, so the app never sees account numbers. */
         function curOf(d) { var c = d && d.currency; return c === "USD" ? "USD" : "Rs."; }
         function fmtAmt(n, cur) { return cur + " " + (Number(n) || 0).toLocaleString("en-PK"); }
-        function sellerPayLine(d) {
+        /* v1.4.25 — Release payout box (user order, demo Done 6 Dec
+           ~16:09 PKT): the Release card shows the SELLER's saved
+           payDetails (adminDeal carries them; the app never sees
+           them) line by line — header "Seller ko payment bhejein",
+           method, seller name, then the account number / IBAN with a
+           Copy button. Bank: bank name, holder name, IBAN + Copy,
+           account number + Copy if given. Binance USDT: big "Binance
+           USDT", big "TRC20" on its own line, then the bare address +
+           Copy — the Copy copies ONLY the address, never the word
+           "TRC20" (a wrong paste would send the payment to the wrong
+           place). Binance name is optional: shown only if given. */
+        function copyPanelText(btn, text) {
+          var done = function () { if (!btn) return; var old = btn.textContent; btn.textContent = "Copied"; setTimeout(function () { btn.textContent = old; }, 1500); };
+          if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(text).then(done, function () { fallbackPanelCopy(text); done(); }); }
+          else { fallbackPanelCopy(text); done(); }
+        }
+        function fallbackPanelCopy(text) {
+          var ta = document.createElement("textarea");
+          ta.value = text; document.body.appendChild(ta); ta.select();
+          try { document.execCommand("copy"); } catch (e) {}
+          document.body.removeChild(ta);
+        }
+        function copyBtnFor(text) {
+          var b = document.createElement("button");
+          b.type = "button";
+          b.className = "copy-btn";
+          b.textContent = "Copy";
+          b.addEventListener("click", function (ev) { ev.stopPropagation(); copyPanelText(b, text); });
+          return b;
+        }
+        function payoutCopyRow(label, value, mono) {
+          var row = document.createElement("div");
+          row.className = "payout-row";
+          var left = document.createElement("div");
+          if (label) { var lb = document.createElement("div"); lb.style.cssText = "color:var(--muted);font-size:.85rem;font-weight:700;"; lb.textContent = label; left.appendChild(lb); }
+          var v = document.createElement("div");
+          v.className = "payout-val" + (mono ? " mono" : "");
+          v.textContent = value;
+          left.appendChild(v);
+          row.appendChild(left);
+          row.appendChild(copyBtnFor(value));
+          return row;
+        }
+        function buildSellerPayoutBox(d) {
           var pd = d && d.payDetails;
           var pm = d && d.payMethod;
-          if (!pd) return null;
-          if (pm === "Bank Transfer") return "Seller ko bhejein (" + pm + " — " + (pd.bankName || "Bank") + "): IBAN " + (pd.iban || "—") + " • Account " + (pd.accountNumber || "—") + " • " + (pd.holderName || "");
-          if (pm === "Binance USDT") return "Seller ko bhejein (Binance USDT — TRC20): " + (pd.usdtAddress || "—") + " • " + (pd.holderName || "");
-          if (pm === "Easypaisa" || pm === "JazzCash") return "Seller ko bhejein (" + pm + "): " + (pd.accountNumber || "—") + " • " + (pd.holderName || "");
-          return null;
+          var box = document.createElement("div");
+          box.className = "payout-box";
+          var h = document.createElement("h4");
+          h.textContent = "Seller ko payment bhejein";
+          box.appendChild(h);
+          if (!pd) {
+            var warn = document.createElement("div");
+            warn.textContent = "⚠ Seller ki payment details nahi mili — Release se pehle seller se details lein.";
+            box.appendChild(warn);
+            return box;
+          }
+          var sellerName = pickText(d, ["sellerName", "seller", "sellerEmail"]) || pd.holderName || "";
+          if (pm === "Bank Transfer") {
+            var m = document.createElement("div");
+            m.className = "payout-method";
+            m.textContent = "Bank Transfer — " + (pd.bankName || "Bank");
+            box.appendChild(m);
+            var nm = document.createElement("div");
+            nm.className = "payout-name";
+            nm.textContent = pd.holderName || sellerName || "—";
+            box.appendChild(nm);
+            box.appendChild(payoutCopyRow("IBAN", pd.iban || "—"));
+            if (pd.accountNumber) box.appendChild(payoutCopyRow("Account Number", pd.accountNumber));
+          } else if (pm === "Binance USDT") {
+            var b1 = document.createElement("div");
+            b1.className = "payout-big";
+            b1.textContent = "Binance USDT";
+            box.appendChild(b1);
+            var b2 = document.createElement("div");
+            b2.className = "payout-big";
+            b2.textContent = "TRC20";
+            box.appendChild(b2);
+            box.appendChild(payoutCopyRow(null, pd.usdtAddress || "—", true));
+            var nm2 = pd.holderName || sellerName;
+            if (nm2) { var opt = document.createElement("div"); opt.className = "payout-opt"; opt.textContent = "Name: " + nm2 + " (optional)"; box.appendChild(opt); }
+          } else if (pm === "Easypaisa" || pm === "JazzCash") {
+            var m2 = document.createElement("div");
+            m2.className = "payout-method";
+            m2.textContent = pm;
+            box.appendChild(m2);
+            var nm3 = document.createElement("div");
+            nm3.className = "payout-name";
+            nm3.textContent = pd.holderName || sellerName || "—";
+            box.appendChild(nm3);
+            box.appendChild(payoutCopyRow(null, pd.accountNumber || "—"));
+          } else {
+            var unk = document.createElement("div");
+            unk.textContent = "Seller ki payment details nahi mili — Release se pehle seller se details lein.";
+            box.appendChild(unk);
+          }
+          return box;
         }
         /* v1.4.17 — Completed pill is GREEN everywhere (user re-confirmed
            5 Dec 2026 ~21:28 PKT): Done → green, Cancelled/Refunded → grey,
@@ -1509,6 +1630,21 @@
               ? "⏳ Approve within " + fmtApprovalLeft(left) + " — 1 hour is the maximum time, approve anytime (5 sec, 10 sec, 1 min, 2 min)."
               : "⏳ Approval time khatam — deal wapas negotiating par hai, buyer dobara report kar sakta hai.";
           });
+          /* v1.4.25 — 1-HOUR RELEASE TIMER (user order, 6 Dec ~16:10
+             PKT): ticks the countdown beside the READY TO RELEASE badge
+             from the stored buyerConfirmedAt. DISPLAY ONLY — at 0:00 it
+             just shows expired; the Release button stays available.
+             NO auto-release. */
+          document.querySelectorAll("[data-release-deadline]").forEach(function (el) {
+            var left = parseInt(el.getAttribute("data-release-deadline"), 10) - Date.now();
+            if (left > 0) {
+              el.classList.remove("over");
+              el.textContent = "⏱ Release within " + fmtApprovalLeft(left);
+            } else {
+              el.classList.add("over");
+              el.textContent = "⏱ Release time over — release pending";
+            }
+          });
         }, 1000);
 
         /* v1.4.18 — TWO LEVELS (user correction 5 Dec 2026 ~21:23 PKT,
@@ -1529,7 +1665,16 @@
         }
         function approvalRowMobile(d) {
           var s = d.paymentSender || {};
-          return s.account || s.mobile || s.number || ("Deal " + (pickText(d, ["dealCode"]) || dealIdOf(d) || ""));
+          return s.account || s.mobile || s.number || "";
+        }
+        function approvalRowEmail(d) {
+          return (d.buyer && d.buyer.email) || pickText(d, ["buyerEmail"]) || "";
+        }
+        function approvalAvatarInitials(name) {
+          var parts = String(name || "").trim().split(/\s+/).filter(Boolean);
+          if (parts.length === 0) return "?";
+          if (parts.length === 1) return parts[0].charAt(0).toUpperCase();
+          return (parts[0].charAt(0) + parts[1].charAt(0)).toUpperCase();
         }
         function buildApprovalCard(d) {
             var card = document.createElement("div");
@@ -1638,6 +1783,7 @@
            Refund demo step 3 shows: the admin opens the detail FROM
            the Approval list. */
         function approvalRowPill(st) {
+          if (st === "admin-approved") return "✓ Approved — Waiting for Release";
           if (st === "buyer-confirmed") return "✓ Ready to release";
           if (st === "cancel-requested") return "Cancel — waiting for seller";
           if (st === "channel-returned") return "Refund ready";
@@ -1653,7 +1799,13 @@
             return;
           }
           var list = approvals.slice();
-          ["buyer-confirmed", "cancel-requested", "channel-returned"].forEach(function (st) {
+          /* v1.4.25 — APPROVED DEALS STAY (user order, demo Done 6 Dec
+             ~16:09 PKT): an admin-approved deal used to VANISH from the
+             list the moment it was approved. It now stays here with a
+             green "Approved — Waiting for Release" pill until the deal
+             is fully done (released / refunded / cancelled) — only then
+             it leaves Approval and shows in Deals history. */
+          ["admin-approved", "buyer-confirmed", "cancel-requested", "channel-returned"].forEach(function (st) {
             (cacheDeals || []).forEach(function (d) {
               if (d && d.status === st && !list.some(function (x) { return dealIdOf(x) === dealIdOf(d); })) list.push(d);
             });
@@ -1669,15 +1821,31 @@
             if (!d || typeof d !== "object") return;
             var row = document.createElement("div");
             row.className = "approval-row";
+            /* v1.4.25 — each row is a profile box (approved demo):
+               avatar + NAME + MOBILE NUMBER + EMAIL + Deal code/amount,
+               all approvals in one queue. */
+            var av = document.createElement("span");
+            av.className = "avatar a-avatar";
+            av.textContent = approvalAvatarInitials(approvalRowName(d));
+            row.appendChild(av);
             var who = document.createElement("div");
             who.className = "a-who";
             var nm = document.createElement("div");
             nm.className = "a-name";
             nm.textContent = approvalRowName(d);
-            var mo = document.createElement("div");
-            mo.className = "a-mobile";
-            mo.textContent = approvalRowMobile(d);
-            who.appendChild(nm); who.appendChild(mo);
+            who.appendChild(nm);
+            var mob = approvalRowMobile(d);
+            if (mob) { var mo = document.createElement("div"); mo.className = "a-mobile"; mo.textContent = mob; who.appendChild(mo); }
+            var em = approvalRowEmail(d);
+            if (em) { var emEl = document.createElement("div"); emEl.className = "a-email"; emEl.textContent = em; who.appendChild(emEl); }
+            var dl = document.createElement("div");
+            dl.className = "a-deal";
+            var codeEl = document.createElement("span");
+            codeEl.className = "a-code";
+            codeEl.textContent = "Deal " + (pickText(d, ["dealCode"]) || dealIdOf(d) || "");
+            dl.appendChild(codeEl);
+            if (d.price !== undefined && d.price !== null) dl.appendChild(document.createTextNode("  •  " + fmtAmt(d.price, curOf(d))));
+            who.appendChild(dl);
             row.appendChild(who);
             var result = document.createElement("div");
             result.className = "deal-result";
@@ -1766,7 +1934,7 @@
           if (!el) return;
           var n = (cacheApprovals || []).length;
           (cacheDeals || []).forEach(function (d) {
-            if (d && (d.status === "buyer-confirmed" || d.status === "cancel-requested" || d.status === "channel-returned")) n++;
+            if (d && (d.status === "admin-approved" || d.status === "buyer-confirmed" || d.status === "cancel-requested" || d.status === "channel-returned")) n++;
           });
           el.textContent = String(n);
           setBoxBadge("badgeApproval", n);
@@ -1821,14 +1989,54 @@
           var card = document.createElement("div");
           card.className = "deal-card green-card";
           var confirmed = d.status === "buyer-confirmed";
+          /* v1.4.25 — 1-HOUR RELEASE TIMER (user order, 6 Dec ~16:10
+             PKT): the countdown starts the moment the buyer Confirms
+             receipt and runs from the STORED buyerConfirmedAt, so it is
+             consistent across reloads and devices. DISPLAY ONLY — the
+             manual Release rule stands; at 0:00 it just shows expired
+             and the Release button stays available. NO auto-release. */
+          var head = document.createElement("div");
+          head.className = "release-head";
           var badge = document.createElement("span");
           badge.className = "ready-badge";
           badge.textContent = confirmed ? "✓ READY TO RELEASE" : "✓ Approved — waiting for buyer";
-          card.appendChild(badge);
+          head.appendChild(badge);
+          if (confirmed && d.buyerConfirmedAt) {
+            var rt = document.createElement("span");
+            rt.className = "release-timer";
+            rt.setAttribute("data-release-deadline", String(d.buyerConfirmedAt + 3600000));
+            rt.textContent = "⏱ Release within " + fmtApprovalLeft(Math.max(0, d.buyerConfirmedAt + 3600000 - Date.now()));
+            head.appendChild(rt);
+          }
+          card.appendChild(head);
           var title = document.createElement("p");
           title.className = "deal-title";
           title.textContent = "Deal Code " + (pickText(d, ["dealCode"]) || dealIdOf(d) || "");
           card.appendChild(title);
+          /* v1.4.25 — profile header (approved demo): the buyer's
+             profile with a "Release" pill on the row. */
+          var prof = document.createElement("div");
+          prof.className = "profile-head";
+          var pav = document.createElement("span");
+          pav.className = "avatar";
+          pav.textContent = approvalAvatarInitials(approvalRowName(d));
+          prof.appendChild(pav);
+          var pwho = document.createElement("div");
+          pwho.className = "p-who";
+          var pn = document.createElement("div");
+          pn.className = "p-name";
+          pn.textContent = approvalRowName(d);
+          pwho.appendChild(pn);
+          var pmob = approvalRowMobile(d);
+          if (pmob) { var pm = document.createElement("div"); pm.className = "p-sub"; pm.textContent = pmob; pwho.appendChild(pm); }
+          var pem = approvalRowEmail(d);
+          if (pem) { var pe = document.createElement("div"); pe.className = "p-sub"; pe.textContent = pem; pwho.appendChild(pe); }
+          prof.appendChild(pwho);
+          var ppill = document.createElement("span");
+          ppill.className = "p-pill";
+          ppill.textContent = confirmed ? "Release" : "Approved";
+          prof.appendChild(ppill);
+          card.appendChild(prof);
           var buyer = pickText(d, ["buyerName", "buyer", "buyerEmail"]);
           var note = document.createElement("p");
           note.className = "release-note";
@@ -1854,11 +2062,10 @@
             strip.textContent = "Buyer ne Confirm kar diya — " + (pickText(d, ["dealCode"]) || dealIdOf(d) || "");
             card.appendChild(strip);
           }
-          var acct = sellerPayLine(d);
-          var ab = document.createElement("div");
-          ab.className = "release-acct";
-          ab.textContent = acct ? "💰 " + acct : "⚠ Seller ki payment details nahi mili — Release se pehle seller se details lein.";
-          card.appendChild(ab);
+          /* v1.4.25 — structured payout box (replaces the one-line
+             sellerPayLine). The Release button sits INSIDE the box,
+             like the approved demo. */
+          var box = buildSellerPayoutBox(d);
           var result = document.createElement("div");
           result.className = "deal-result";
           result.setAttribute("aria-live", "polite");
@@ -1891,7 +2098,8 @@
               result.textContent = "Server nahi mil raha — dobara try karein.";
             });
           });
-          card.appendChild(btn);
+          box.appendChild(btn);
+          card.appendChild(box);
           var foot = document.createElement("p");
           foot.className = "section-note";
           foot.textContent = "Release dabate hi payment seller ko milega aur deal Done ho jayegi.";
