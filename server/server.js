@@ -42,6 +42,20 @@ function allowedBuyerMethods(payMethod) { // methods the buyer may use for THIS 
   if (RS_METHODS.includes(pm)) return RS_METHODS.slice();
   return [pm]; // Binance USDT: only Binance USDT
 }
+// v1.4.23 OWNER PAYMENT DETAILS (user order, voice, 6 Dec 2026
+// ~10:28-10:47 PKT; demo Done 6 Dec ~11:23 PKT): the buyer Pay screen
+// shows the OWNER's (Mister Ibrahim's) receiving details for the
+// SELECTED method — read-only, Copy button per row, NO edit option.
+// Served from the server (GET /api/ownerpaymentdetails) so the owner
+// can change them WITHOUT a new APK build; the app never hardcodes
+// them. Bank values are DEMO (user has no UBL account yet — testing
+// only); real UBL values replace them here when he has the account.
+const OWNER_PAYMENT_DETAILS = {
+  easypaisa: { label: 'Easypaisa Account', name: 'Muhammad Ibrahim', number: '03100906375' },
+  jazzcash: { label: 'JazzCash Account', name: 'Muhammad Ibrahim', number: '03100906375' },
+  bank: { label: 'Bank Transfer', bankName: 'UBL', holderName: 'Muhammad Ibrahim', accountNumber: 'DEMO 1234 5678 9012', iban: 'DEMO PK00 UBL 0000 1234 5678 9012', demo: true },
+  binance: { label: 'Binance USDT', trc20: 'TRdKrKr86mszpieGmWvwogHrLwE5CQ11sR' },
+};
 function validatePayDetails(method, pd) { // returns an error string, or null when OK. Required — deal cannot be created without them.
   const m = normPayMethod(method);
   if (!pd || typeof pd !== 'object') return 'Payment details zaroori hain — "Receive payment on" mein apni details bharein.';
@@ -67,8 +81,8 @@ const AUTO_RELEASE_AFTER_7_DAYS = process.env.AUTO_RELEASE_AFTER_7_DAYS === '1';
 const OWNER_PIN = process.env.OWNER_PIN || '';
 // App version the server expects (v1.4.9). The panel flags any account
 // whose app reports an older versionCode via /api/mydeals.
-const SERVER_APP_VERSION_CODE = 27; /* v1.4.22: matches app versionCode 27 */
-const SERVER_APP_VERSION_NAME = '1.4.22';
+const SERVER_APP_VERSION_CODE = 28; /* v1.4.23: matches app versionCode 28 */
+const SERVER_APP_VERSION_NAME = '1.4.23';
 
 const DEFAULT_SETTINGS = { appName: 'Trusted Deal', appEmail: '', currency: 'Rs.' };
 // Normalises a partial/empty db.json (e.g. the repo's `{}` seed): every missing
@@ -389,6 +403,14 @@ function resolveRejectReason(b) {
 const routes = {
   'GET /api/health': () => ({ ok: true, service: 'trusted-deal-online', time: new Date().toISOString(),
     users: db.users.length, listings: db.listings.length, chats: db.chats.length, deals: db.deals.length }),
+
+  // v1.4.23: owner receiving details for the buyer Pay screen.
+  // Logged-in buyers only; the app fetches this (never hardcodes the
+  // values) so the owner can change them without a new APK build.
+  'GET /api/ownerpaymentdetails': (b) => {
+    const me = auth(null, b); if (!me) return { ok: false, error: 'Login karein.' };
+    return { ok: true, details: OWNER_PAYMENT_DETAILS };
+  },
 
   // ---------- auth: locked sign-up order — Full Name, Mobile, Email, Code, Password, Confirm Password ----------
   'POST /api/signup': (b) => {
@@ -814,7 +836,11 @@ const routes = {
     // v1.4.12 LOCKED (user 17:12 PKT): sender account/mobile number is MUST —
     // changeable (0310 Easypaisa / 0311 JazzCash) but never empty.
     const senderAcc = String(b.senderAccount || b.senderMobile || '').trim();
-    if (!senderAcc) return { ok: false, error: 'Sender account / mobile number likhna zaroori hai.' };
+    // v1.4.23: NO sender account for Binance USDT — TRC20 may come from
+    // ANY account (user rule, 6 Dec ~11:21 PKT), so the app sends none
+    // and the server must not require it. Rs. methods still require it;
+    // the app auto-sends the buyer's registered mobile (no typing).
+    if (method !== 'Binance USDT' && !senderAcc) return { ok: false, error: 'Sender account / mobile number likhna zaroori hai.' };
     // Payment screenshot proof (v1.4.9, demo-approved): the app sends a
     // downscaled JPEG data URL; the server stores it so the Admin Panel
     // can show the actual image LARGE in the approval card.
