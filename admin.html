@@ -602,6 +602,7 @@
       .approval-row .a-deal { font-weight: 700; font-size: .95rem; margin-top: 6px; }
       .approval-row .a-deal .a-code { color: var(--purple); }
       .approval-row .a-pill-admin-approved { background: #dcfce7; color: #14532d; border: 1.5px solid #86efac; }
+      .approval-row .a-pill-negotiating { background: #fee2e2; color: #991b1b; border: 1.5px solid #fca5a5; }
       /* v1.4.17 — Users inner: Chat + Block right in front of each user. */
       .user-card {
         border: 1px solid var(--line); border-radius: 12px;
@@ -859,6 +860,32 @@
         margin-top: 12px;
       }
       .btn-refund-big:disabled { opacity: 0.55; cursor: wait; }
+      /* v1.4.32 — Buyer Refund Account box + Full Refund box + green
+         Confirm — Payment Sent button (demo admin-refund-card-demo-
+         v1432.png). Name is plain text (NO Copy); the number gets the
+         purple Copy button beside it. The Full Refund box is a DISPLAY
+         box, not a pick — there is only one refund (full amount back,
+         user order 7 Dec ~03:37 PKT). The Confirm button is a green pill
+         at the bottom of the card, with the warning note below it. */
+      .refund-acct-box { border: 1.5px solid var(--purple); border-radius: 14px; padding: 14px 15px; margin-top: 14px; }
+      .refund-acct-title { font-size: 1.05rem; font-weight: 800; color: var(--ink); margin: 0 0 10px; }
+      .refund-acct-row { display: flex; align-items: center; gap: 10px; padding: 5px 0; font-size: .95rem; }
+      .refund-acct-row .ra-lbl { color: var(--muted); font-weight: 700; min-width: 170px; }
+      .refund-acct-row .ra-val { font-weight: 800; color: var(--ink); }
+      .refund-acct-row .ra-val.mono { font-family: ui-monospace, monospace; }
+      .refund-acct-note { margin: 8px 0 0; font-size: .92rem; color: var(--muted); }
+      .refund-acct-none { margin: 0; font-size: .95rem; color: var(--muted); }
+      .refund-opt-title { font-size: 1.02rem; font-weight: 800; color: var(--ink); margin: 16px 0 10px; }
+      .refund-opt { background: #fff; border: 1.5px solid #d9d9e3; border-radius: 14px; padding: 14px 15px; margin-bottom: 10px; }
+      .refund-opt-full { border-color: #0a7a42; }
+      .refund-opt-full b { color: #0a7a42; }
+      .refund-opt b { display: block; font-size: 1.05rem; line-height: 1.4; }
+      .refund-opt .ro-amt { display: block; font-size: 1.15rem; font-weight: 800; margin-top: 2px; }
+      .refund-opt-full .ro-amt { color: #0a7a42; }
+      .refund-opt small { display: block; font-size: .88rem; color: var(--muted); margin-top: 6px; line-height: 1.5; }
+      .btn-confirm-payment { width: 100%; background: linear-gradient(135deg, #10b981, #059669); color: #fff; border: 0; border-radius: 999px; font-weight: 800; font-size: 1.1rem; padding: 15px 16px; cursor: pointer; margin-top: 14px; box-shadow: 0 8px 18px rgba(5, 150, 105, .35); }
+      .btn-confirm-payment:disabled { opacity: 0.55; cursor: wait; }
+      .refund-confirm-note { margin: 12px 4px 0; font-size: .92rem; color: var(--muted); text-align: center; line-height: 1.55; }
       /* Cancel checklist — 4 steps, tick or hollow circle. */
       .checklist { margin: 12px 0 0; }
       .check-step {
@@ -1407,8 +1434,8 @@
           if (st === "cancelled") return "Cancelled — no payment";
           if (st === "expired") return "Expired — code time khatam";
           if (st === "buyer-confirmed") return "Buyer confirmed — Admin will release the payment";
-          if (st === "cancel-requested") return "Cancel requested — seller is taking the channel back, then Admin will refund";
-          if (st === "channel-returned") return "Seller ne channel wapas le liya — Admin refund karega";
+          if (st === "cancel-requested") return "Cancel requested — seller is taking the item back, then Admin will refund";
+          if (st === "channel-returned") return "Seller ne item wapas le liya — Admin refund karega";
           if (st === "admin-approved") return "Payment approved — deal in progress";
           if (st === "pending-approval") return "Payment sent — waiting for Admin approval";
           if (st === "negotiating") return "Waiting for buyer payment";
@@ -1417,7 +1444,7 @@
         function dealStatusLabel(st) {
           var map = { done: "Done", refunded: "Refunded", cancelled: "Cancelled", expired: "Expired",
             "buyer-confirmed": "Buyer confirmed", "cancel-requested": "Cancel requested",
-            "channel-returned": "Channel returned", "admin-approved": "Approved",
+            "channel-returned": "Item returned", "admin-approved": "Approved",
             "pending-approval": "Pending approval", negotiating: "Negotiating" };
           return map[st] || st || "—";
         }
@@ -1787,6 +1814,7 @@
           if (st === "buyer-confirmed") return "✓ Ready to release";
           if (st === "cancel-requested") return "Cancel — waiting for seller";
           if (st === "channel-returned") return "Refund ready";
+          if (st === "negotiating") return "Payment rejected";
           return "";
         }
         function renderApprovals(approvals) {
@@ -1809,6 +1837,15 @@
             (cacheDeals || []).forEach(function (d) {
               if (d && d.status === st && !list.some(function (x) { return dealIdOf(x) === dealIdOf(d); })) list.push(d);
             });
+          });
+          /* v1.4.32 — APPROVAL PERSISTENCE (user order 7 Dec ~03:52 PKT):
+             a deal the admin REJECTED goes back to negotiating WITH a
+             reject reason, and it STAYS in Approval ("Payment rejected")
+             until the buyer re-pays (a fresh report clears the reason)
+             or it expires / cancels. A plain negotiating deal (never
+             reported, no reason) is NOT listed. */
+          (cacheDeals || []).forEach(function (d) {
+            if (d && d.status === "negotiating" && d.paymentRejectReason && !list.some(function (x) { return dealIdOf(x) === dealIdOf(d); })) list.push(d);
           });
           if (list.length === 0) {
             var empty = document.createElement("div");
@@ -1926,15 +1963,16 @@
         }
         /* v1.4.18 — the Approval box counts the rows on the Approval
            screen: pending payment approvals + buyer-confirmed (release)
-           + cancel-requested / channel-returned (refund). Same set the
-           server counts in /api/adminproblems counts.approvals, so the
-           number never flip-flops between polls. */
+           + cancel-requested / channel-returned (refund) + rejected-
+           awaiting-repayment (v1.4.32). Same set the server counts in
+           /api/adminproblems counts.approvals, so the number never
+           flip-flops between polls. */
         function updateApprovalCount() {
           var el = document.getElementById("countApproval");
           if (!el) return;
           var n = (cacheApprovals || []).length;
           (cacheDeals || []).forEach(function (d) {
-            if (d && (d.status === "admin-approved" || d.status === "buyer-confirmed" || d.status === "cancel-requested" || d.status === "channel-returned")) n++;
+            if (d && (d.status === "admin-approved" || d.status === "buyer-confirmed" || d.status === "cancel-requested" || d.status === "channel-returned" || (d.status === "negotiating" && d.paymentRejectReason))) n++;
           });
           el.textContent = String(n);
           setBoxBadge("badgeApproval", n);
@@ -2041,8 +2079,8 @@
           var note = document.createElement("p");
           note.className = "release-note";
           note.textContent = confirmed
-            ? "Buyer " + (buyer || "—") + " ne Confirm kar diya — channel mil gaya"
-            : "Payment approved — deal start ho gayi. Buyer abhi channel/item check kar raha hai.";
+            ? "Buyer " + (buyer || "—") + " ne Confirm kar diya — item mil gaya"
+            : "Payment approved — deal start ho gayi. Buyer abhi item check kar raha hai.";
           card.appendChild(note);
           var meta = document.createElement("p");
           meta.className = "deal-meta";
@@ -2125,8 +2163,8 @@
           var note = document.createElement("p");
           note.className = "release-note";
           note.textContent = d.status === "channel-returned"
-            ? "Seller ne channel wapas le liya — refund ready"
-            : "Buyer ne Cancel kiya — channel wapas lene ka intezar hai";
+            ? "Seller ne item wapas le liya — refund ready"
+            : "Buyer ne Cancel kiya — item wapas lene ka intezar hai";
           card.appendChild(note);
           var meta = document.createElement("p");
           meta.className = "deal-meta";
@@ -2147,7 +2185,7 @@
           var returned = d.status === "channel-returned";
           var stepTexts = [
             ["Buyer ne Cancel kiya", true],
-            ["Seller channel wapas le (deal chat mein)", returned],
+            ["Seller item wapas le (deal chat mein)", returned],
             ["Admin refund kare", false],
             ["Deal cancelled — refunded to buyer", false]
           ];
@@ -2158,14 +2196,95 @@
             steps.appendChild(row);
           });
           card.appendChild(steps);
+          /* v1.4.32 — Buyer Refund Account box (demo admin-refund-card-
+             demo-v1432.png): name is plain text (NO Copy button on the
+             name); the number gets a purple Copy button beside it. */
+          var acctBox = document.createElement("div");
+          acctBox.className = "refund-acct-box";
+          var acctTitle = document.createElement("p");
+          acctTitle.className = "refund-acct-title";
+          acctTitle.textContent = "Buyer Refund Account";
+          acctBox.appendChild(acctTitle);
+          if (d.refundAccount && d.refundAccount.accountNumber) {
+            var nameRow = document.createElement("div");
+            nameRow.className = "refund-acct-row";
+            var nameLbl = document.createElement("span");
+            nameLbl.className = "ra-lbl";
+            nameLbl.textContent = "Account Holder Name";
+            var nameVal = document.createElement("span");
+            nameVal.className = "ra-val";
+            nameVal.textContent = d.refundAccount.holderName || "—";
+            nameRow.appendChild(nameLbl); nameRow.appendChild(nameVal);
+            acctBox.appendChild(nameRow);
+            var numRow = document.createElement("div");
+            numRow.className = "refund-acct-row";
+            var numLbl = document.createElement("span");
+            numLbl.className = "ra-lbl";
+            numLbl.textContent = "Account Number" + (d.refundAccount.method === "Bank Transfer" ? " / IBAN" : "");
+            var numVal = document.createElement("span");
+            numVal.className = "ra-val mono";
+            numVal.textContent = d.refundAccount.accountNumber;
+            numRow.appendChild(numLbl); numRow.appendChild(numVal);
+            numRow.appendChild(copyBtnFor(d.refundAccount.accountNumber));
+            acctBox.appendChild(numRow);
+            if (d.refundAccount.method) {
+              var mRow = document.createElement("div");
+              mRow.className = "refund-acct-row";
+              var mLbl = document.createElement("span");
+              mLbl.className = "ra-lbl";
+              mLbl.textContent = "Payment Method";
+              var mVal = document.createElement("span");
+              mVal.className = "ra-val";
+              mVal.textContent = d.refundAccount.method;
+              mRow.appendChild(mLbl); mRow.appendChild(mVal);
+              acctBox.appendChild(mRow);
+            }
+            var acctNote = document.createElement("p");
+            acctNote.className = "refund-acct-note";
+            acctNote.textContent = "Refund sirf isi account par bhejein.";
+            acctBox.appendChild(acctNote);
+          } else {
+            var acctNone = document.createElement("p");
+            acctNone.className = "refund-acct-none";
+            acctNone.textContent = "Buyer ne refund account abhi nahi bheja.";
+            acctBox.appendChild(acctNone);
+          }
+          card.appendChild(acctBox);
           var result = document.createElement("div");
           result.className = "deal-result";
           result.setAttribute("aria-live", "polite");
           if (returned) {
+            /* v1.4.32 (user order 7 Dec ~03:37 PKT — REVERSAL, supersedes
+               the 03:08 deduction rule): on cancel after payment the buyer
+               gets back EXACTLY what he paid — FULL refund (amount + fee),
+               no deduction, regardless of fault. ONE option only: Full
+               Refund (a display box, not a pick). The green Confirm —
+               Payment Sent button below it is the execute step: the admin
+               first copies the buyer's refund account above, sends the
+               refund payment manually from his own account, THEN taps
+               Confirm; only this tap calls /api/adminrefund and marks the
+               deal "Cancelled — refunded to buyer". Nothing is marked
+               refunded before the Confirm tap. */
+            var optTitle = document.createElement("p");
+            optTitle.className = "refund-opt-title";
+            optTitle.textContent = "Refund — buyer ko poora paisa wapas:";
+            card.appendChild(optTitle);
+            var fullAmt = d.total || 0, amt = d.price || 0, feeAmt = d.fee || 0;
+            var fullBox = document.createElement("div");
+            fullBox.className = "refund-opt refund-opt-full";
+            var fullB = document.createElement("b");
+            fullB.textContent = "Full Refund";
+            var fullAmtEl = document.createElement("span");
+            fullAmtEl.className = "ro-amt";
+            fullAmtEl.textContent = fmtAmt(fullAmt, curOf(d)) + " back to the buyer";
+            var fullSm = document.createElement("small");
+            fullSm.textContent = "Amount " + fmtAmt(amt, curOf(d)) + " + Fee " + fmtAmt(feeAmt, curOf(d)) + " — jitna payment buyer ne bheja tha, utna hi wapas.";
+            fullBox.appendChild(fullB); fullBox.appendChild(fullAmtEl); fullBox.appendChild(fullSm);
+            card.appendChild(fullBox);
             var btn = document.createElement("button");
             btn.type = "button";
-            btn.className = "btn-refund-big";
-            btn.textContent = "Refund to buyer";
+            btn.className = "btn-confirm-payment";
+            btn.textContent = "Confirm — Payment Sent";
             btn.addEventListener("click", function () {
               btn.disabled = true;
               postJson("/api/adminrefund", { ownerPin: ownerPin, dealId: dealIdOf(d) }).then(function (r) {
@@ -2185,10 +2304,14 @@
               });
             });
             card.appendChild(btn);
+            var confirmNote = document.createElement("p");
+            confirmNote.className = "refund-confirm-note";
+            confirmNote.textContent = "Sirf tab dabayein jab aapne refund bhej diya ho — is se deal \"Cancelled — refunded\" ho jayegi aur buyer ko notification milega.";
+            card.appendChild(confirmNote);
           } else {
             var wait = document.createElement("p");
             wait.className = "section-note";
-            wait.textContent = "Refund button sirf tab dikhega jab seller chat mein confirm kare ke channel wapas le liya.";
+            wait.textContent = "Confirm — Payment Sent button sirf tab dikhega jab seller chat mein confirm kare ke item wapas le liya.";
             card.appendChild(wait);
           }
           card.appendChild(result);
@@ -2196,7 +2319,11 @@
         }
         /* v1.4.18 — outcome state inside the SAME detail (demo step 4):
            after Release / Refund / Reject the detail shows what happened
-           instead of closing at once. */
+           instead of closing at once. v1.4.32 — APPROVAL PERSISTENCE: a
+           REJECTED deal stays in Approval (list + detail) until the buyer
+           re-pays or it expires/cancels; a RELEASED / REFUNDED deal leaves
+           the Approval list/counts at once (the open detail is only the
+           receipt of the tap just made) and shows in Deals history. */
         function buildOutcomeCard(d, msg, pillText, pillClass) {
           var card = document.createElement("div");
           card.className = "deal-card";
@@ -2244,8 +2371,17 @@
           }
           if (st === "cancel-requested" || st === "channel-returned") { host.appendChild(buildCancelCard(d)); return; }
           if (st === "done") { host.appendChild(buildOutcomeCard(d, "✓ Payment released to seller — deal Done.", "Completed", "st-done")); return; }
+          /* v1.4.32: on cancel after payment the refund is ALWAYS the full
+             amount the buyer paid (amount + 5% fee) — no deduction, no
+             fault distinction (user order 7 Dec ~03:37 PKT). */
           if (st === "cancelled" || st === "refunded") { host.appendChild(buildOutcomeCard(d, "✓ Payment Back — full refund to buyer (amount + 5% fee).", "Cancelled / Refunded", "st-cancelled")); return; }
-          if (st === "negotiating") { host.appendChild(buildOutcomeCard(d, "Payment rejected — deal back to negotiating. Buyer ko reason dikhega; buyer dobara payment bhej sakta hai.", "Payment rejected", "")); return; }
+          if (st === "negotiating") {
+            var rejTxt = d.paymentRejectReason
+              ? "Payment rejected — Reason: " + d.paymentRejectReason + ". Deal back to negotiating; buyer dobara payment bhej sakta hai."
+              : "Payment rejected — deal back to negotiating. Buyer ko reason dikhega; buyer dobara payment bhej sakta hai.";
+            host.appendChild(buildOutcomeCard(d, rejTxt, "Payment rejected", ""));
+            return;
+          }
           if (st === "expired") { host.appendChild(buildOutcomeCard(d, "Deal ka time khatam — deal expire ho gayi. Payment hold hai, auto-release nahi hui.", "Expired", "st-expired")); return; }
           var g = document.createElement("div");
           g.className = "deal-card";
@@ -2383,7 +2519,7 @@
             }
             resultEl.className = "deal-result show ok";
             resultEl.textContent = action === "approve"
-              ? "Payment approved — deal started (Admin Approved). The seller can now hand over the channel."
+              ? "Payment approved — deal started (Admin Approved). The seller can now hand over the item."
               : action === "return"
               ? "Payment returned to sender — deal NOT started. Payment usi account mein wapas jayegi jahan se aayi thi."
               : "Payment rejected — the deal is back to negotiating. Buyer ko reason dikhega.";
@@ -2732,7 +2868,7 @@
           openSellerDealCode = dealCode || null;
           openSellerName = sellerName || "Seller";
           sellerChatTitle.textContent = "Chat with seller — " + openSellerName;
-          sellerChatSub.textContent = (dealCode ? "Deal " + dealCode + " — " : "") + "Ask the seller what the problem with the channel was.";
+          sellerChatSub.textContent = (dealCode ? "Deal " + dealCode + " — " : "") + "Ask the seller what the problem with the item was.";
           sellerChatResult.className = "deal-result"; sellerChatResult.textContent = "";
           showView("seller-chat");
           postJson("/api/admindirectmessages", { ownerPin: ownerPin, userId: sellerId }).then(function (r) {
