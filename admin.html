@@ -2196,38 +2196,47 @@
             steps.appendChild(row);
           });
           card.appendChild(steps);
-          /* v1.4.32 — Buyer Refund Account box (demo admin-refund-card-
-             demo-v1432.png): name is plain text (NO Copy button on the
-             name); the number gets a purple Copy button beside it. */
+          /* v1.4.33 — Buyer Refund Account box, PER METHOD (user order
+             7 Dec ~12:22 PKT): Bank shows Bank Name + Holder Name (both
+             plain, NO Copy) + IBAN + Account Number (both with Copy);
+             Binance shows Holder Name (plain, only if given) + TRC20
+             Address (with Copy); Easypaisa/JazzCash show Holder Name
+             (plain) + Account Number (with Copy). Copy sits on every
+             VALUE except the name(s). */
           var acctBox = document.createElement("div");
           acctBox.className = "refund-acct-box";
           var acctTitle = document.createElement("p");
           acctTitle.className = "refund-acct-title";
           acctTitle.textContent = "Buyer Refund Account";
           acctBox.appendChild(acctTitle);
-          if (d.refundAccount && d.refundAccount.accountNumber) {
-            var nameRow = document.createElement("div");
-            nameRow.className = "refund-acct-row";
-            var nameLbl = document.createElement("span");
-            nameLbl.className = "ra-lbl";
-            nameLbl.textContent = "Account Holder Name";
-            var nameVal = document.createElement("span");
-            nameVal.className = "ra-val";
-            nameVal.textContent = d.refundAccount.holderName || "—";
-            nameRow.appendChild(nameLbl); nameRow.appendChild(nameVal);
-            acctBox.appendChild(nameRow);
-            var numRow = document.createElement("div");
-            numRow.className = "refund-acct-row";
-            var numLbl = document.createElement("span");
-            numLbl.className = "ra-lbl";
-            numLbl.textContent = "Account Number" + (d.refundAccount.method === "Bank Transfer" ? " / IBAN" : "");
-            var numVal = document.createElement("span");
-            numVal.className = "ra-val mono";
-            numVal.textContent = d.refundAccount.accountNumber;
-            numRow.appendChild(numLbl); numRow.appendChild(numVal);
-            numRow.appendChild(copyBtnFor(d.refundAccount.accountNumber));
-            acctBox.appendChild(numRow);
-            if (d.refundAccount.method) {
+          function acctRow(lbl, val, withCopy) {
+            var row = document.createElement("div");
+            row.className = "refund-acct-row";
+            var l = document.createElement("span");
+            l.className = "ra-lbl";
+            l.textContent = lbl;
+            var v = document.createElement("span");
+            v.className = "ra-val" + (withCopy ? " mono" : "");
+            v.textContent = val;
+            row.appendChild(l); row.appendChild(v);
+            if (withCopy) row.appendChild(copyBtnFor(val));
+            acctBox.appendChild(row);
+          }
+          if (d.refundAccount && (d.refundAccount.accountNumber || d.refundAccount.trc20)) {
+            var ra = d.refundAccount;
+            if (ra.method === "Bank Transfer") {
+              acctRow("Bank Name", ra.bankName || "—", false);
+              acctRow("Account Holder Name", ra.holderName || "—", false);
+              acctRow("IBAN", ra.iban || "—", true);
+              acctRow("Account Number", ra.accountNumber || "—", true);
+            } else if (ra.method === "Binance USDT") {
+              if (ra.holderName) acctRow("Account Holder Name", ra.holderName, false);
+              acctRow("TRC20 Address", ra.trc20 || ra.accountNumber || "—", true);
+            } else {
+              acctRow("Account Holder Name", ra.holderName || "—", false);
+              acctRow("Account Number", ra.accountNumber || "—", true);
+            }
+            if (ra.method) {
               var mRow = document.createElement("div");
               mRow.className = "refund-acct-row";
               var mLbl = document.createElement("span");
@@ -2235,7 +2244,7 @@
               mLbl.textContent = "Payment Method";
               var mVal = document.createElement("span");
               mVal.className = "ra-val";
-              mVal.textContent = d.refundAccount.method;
+              mVal.textContent = ra.method;
               mRow.appendChild(mLbl); mRow.appendChild(mVal);
               acctBox.appendChild(mRow);
             }
