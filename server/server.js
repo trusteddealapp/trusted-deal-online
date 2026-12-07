@@ -84,8 +84,8 @@ const AUTO_RELEASE_AFTER_7_DAYS = process.env.AUTO_RELEASE_AFTER_7_DAYS === '1';
 const OWNER_PIN = process.env.OWNER_PIN || '';
 // App version the server expects (v1.4.9). The panel flags any account
 // whose app reports an older versionCode via /api/mydeals.
-const SERVER_APP_VERSION_CODE = 38; /* v1.4.33: matches app versionCode 38 */
-const SERVER_APP_VERSION_NAME = '1.4.33';
+const SERVER_APP_VERSION_CODE = 39; /* v1.4.34: matches app versionCode 39 */
+const SERVER_APP_VERSION_NAME = '1.4.34';
 
 const DEFAULT_SETTINGS = { appName: 'Trusted Deal', appEmail: '', currency: 'Rs.' };
 // Normalises a partial/empty db.json (e.g. the repo's `{}` seed): every missing
@@ -1011,9 +1011,16 @@ const routes = {
       if (!holderName || !accountNumber) return { ok: false, error: 'Please enter the account holder name and account number.' };
       d.refundAccount = { method, holderName, accountNumber, at: now() };
     }
+    /* v1.4.34 — RE-SEND AFTER A WRONG-ACCOUNT MARK: the buyer sends the
+       CORRECT account (the app button re-appears). The new account
+       OVERWRITES the old one, but the wrongAccount flag + reduced
+       refund amount STAY (the 10% fine is not undone), and
+       refundAccountResent is set so the app hides the button again. */
+    const isResend = !!d.wrongAccount;
+    if (isResend) d.refundAccountResent = true;
     saveDb();
-    if (d.chatId) db.messages.push({ id: uid(), chatId: d.chatId, senderId: 'system', text: 'Buyer ne refund account bhej diya (' + method + '). Admin refund karega.', type: 'system', createdAt: now() });
-    dealThreadMessage(d, 'system', 'Buyer ne refund account bhej diya (' + method + ').', 'system');
+    if (d.chatId) db.messages.push({ id: uid(), chatId: d.chatId, senderId: 'system', text: isResend ? 'Buyer ne sahi refund account dobara bhej diya (' + method + '). Admin refund karega.' : 'Buyer ne refund account bhej diya (' + method + '). Admin refund karega.', type: 'system', createdAt: now() });
+    dealThreadMessage(d, 'system', isResend ? 'Buyer ne sahi refund account dobara bhej diya (' + method + ').' : 'Buyer ne refund account bhej diya (' + method + ').', 'system');
     saveDb();
     return { ok: true, deal: dealPublic(d) };
   },
@@ -1089,16 +1096,46 @@ const routes = {
        The Confirm — Payment Sent tap is what calls this endpoint; it
        records the refunded amount + method + timestamp on d.cancel, and
        the system message below is the buyer's notification. */
-    const refund = (d.cancel && d.cancel.refund) || d.total || 0;
+    /* v1.4.34 (user order 7 Dec ~12:33 PKT): a deal marked WRONG
+       ACCOUNT refunds the REDUCED amount (total × 0.9, e.g. Rs. 5,250 →
+       Rs. 4,725) — the 10% fine for sending an account that does not
+       match the payment screenshot. Otherwise the FULL refund stands. */
+    const refund = (d.wrongAccount && d.refundAmount) ? d.refundAmount : ((d.cancel && d.cancel.refund) || d.total || 0);
     const refundMethod = (d.refundAccount && d.refundAccount.method) || d.paymentMethod || null;
     d.status = 'refunded'; d.paymentHeld = false;
     d.cancel = { ...(d.cancel || {}), by: 'buyer', refund, refundMethod, at: (d.cancel && d.cancel.at) || now(), refundedAt: now() };
     saveDb();
     const l = db.listings.find(x => x.id === d.listingId); if (l && l.status === 'in-deal') l.status = 'listed'; saveDb();
-    db.messages.push({ id: uid(), chatId: d.chatId, senderId: 'system', text: 'Admin ne buyer ko FULL refund kar diya (' + normCurrency(d.currency) + ' ' + refund + ', amount + 5% fee). Deal cancel ho gayi.', type: 'system', createdAt: now() }); saveDb();
-    dealThreadMessage(d, 'system', 'Admin ne buyer ko refund kar diya (' + normCurrency(d.currency) + ' ' + refund + ') — ' + (d.dealCode || d.id), 'system');
+    db.messages.push({ id: uid(), chatId: d.chatId, senderId: 'system', text: d.wrongAccount ? 'Admin ne buyer ko refund kar diya (' + normCurrency(d.currency) + ' ' + refund.toLocaleString('en-PK') + ', 10% fine ke baad — galat refund account bheja tha). Deal cancel ho gayi.' : 'Admin ne buyer ko FULL refund kar diya (' + normCurrency(d.currency) + ' ' + refund + ', amount + 5% fee). Deal cancel ho gayi.', type: 'system', createdAt: now() }); saveDb();
+    dealThreadMessage(d, 'system', 'Admin ne buyer ko refund kar diya (' + normCurrency(d.currency) + ' ' + (d.wrongAccount ? refund.toLocaleString('en-PK') : refund) + (d.wrongAccount ? ' — 10% fine ke baad' : '') + ') — ' + (d.dealCode || d.id), 'system');
     saveDb();
     return { ok: true, deal: dealPublic(d) };
+  },
+  // v1.4.34 — WRONG REFUND ACCOUNT, 10% FINE (user order 7 Dec 2026
+  // ~12:33 PKT, demos admin-refund-screenshot-v1434.png +
+  // admin-message-buyer-v1434.png): the admin compares the buyer's
+  // refund account against the ORIGINAL payment screenshot in the panel
+  // refund card. If they do not match, this marks the deal wrongAccount
+  // and cuts the refund by 10% (refund = total × 0.9, e.g. Rs. 5,250 →
+  // Rs. 4,725). The deal STAYS in Approval (channel-returned, not
+  // terminal) until the buyer sends the correct account and the admin
+  // refunds + confirms. TRC20 EXCEPTION: Binance USDT — ANY TRC20
+  // address is fine, no fine — so this endpoint refuses a Binance refund.
+  'POST /api/adminwrongaccount': (b) => {
+    if (!OWNER_PIN || b.ownerPin !== OWNER_PIN) return { ok: false, error: 'Owner PIN ghalat hai.' };
+    const d = getDeal(b.dealId); if (!d) return { ok: false, error: 'Deal nahi mili.' };
+    if (d.status !== 'channel-returned') return { ok: false, error: 'Deal refund stage par nahi hai — pehle seller item wapas le.' };
+    if (!d.refundAccount || !(d.refundAccount.accountNumber || d.refundAccount.trc20)) return { ok: false, error: 'Buyer ne refund account abhi nahi bheja.' };
+    if (d.refundAccount.method === 'Binance USDT') return { ok: false, error: 'Binance USDT (TRC20) par koi fine nahi — koi bhi TRC20 address theek hai.' };
+    if (d.wrongAccount) return { ok: false, error: 'Is deal par 10% fine pehle se laga hua hai.' };
+    const full = (d.cancel && d.cancel.refund) || d.total || 0;
+    const reduced = Math.round(full * 0.9);
+    d.wrongAccount = true; d.wrongAccountAt = now(); d.refundAmount = reduced; saveDb();
+    const note = 'Admin ne check kiya — aapka refund account payment screenshot se match nahi kar raha. 10% fine kata gaya hai, refund ab ' + normCurrency(d.currency) + ' ' + reduced.toLocaleString('en-PK') + ' hai. Apna sahi account dobara bhejein.';
+    if (d.chatId) db.messages.push({ id: uid(), chatId: d.chatId, senderId: 'system', text: note, type: 'system', createdAt: now() });
+    dealThreadMessage(d, 'system', note, 'system');
+    saveDb();
+    return { ok: true, deal: dealPublic(d), refundAmount: reduced };
   },
   // v1.4.17 — WIPE DEMO DEALS + CHATS (user order 5 Dec 2026 ~21:29 PKT):
   // clears ALL deals + all chat/message tables so the app looks fresh
