@@ -630,6 +630,12 @@
       .approval-row .a-email { color: var(--muted); font-size: .9rem; margin-top: 2px; word-break: break-all; }
       .approval-row .a-deal { font-weight: 700; font-size: .95rem; margin-top: 6px; }
       .approval-row .a-deal .a-code { color: var(--purple); }
+      /* v1.4.42 — Item line on the Approval row (user order, demo Done 7 Dec 2026 ~23:30 PKT): "Item: <name>", name in purple bold. */
+      .approval-row .a-item { font-size: .95rem; margin-top: 4px; }
+      .approval-row .a-item b { color: var(--purple); }
+      /* v1.4.42 — Item line on the Approval detail card, same shape as the demo. */
+      .deal-item-line { font-size: 1rem; margin: 6px 0 0; }
+      .deal-item-line b { color: var(--purple); }
       .approval-row .a-pill-admin-approved { background: #dcfce7; color: #14532d; border: 1.5px solid #86efac; }
       .approval-row .a-pill-negotiating { background: #fee2e2; color: #991b1b; border: 1.5px solid #fca5a5; }
       /* v1.4.17 — Users inner: Chat + Block right in front of each user. */
@@ -1724,6 +1730,7 @@
             var parts = [];
             var amount = pickText(d, ["amount", "price"]);
             if (amount) parts.push("Amount: " + fmtAmt(amount, curOf(d)));
+            if (d.itemName) parts.push("Item: " + d.itemName);
             var fee = pickText(d, ["fee"]);
             var total = pickText(d, ["total"]);
             if (fee) parts.push("Fee (5%): " + fmtAmt(fee, curOf(d)));
@@ -1911,6 +1918,7 @@
           detailRow(body, "Buyer", pickText(d, ["buyerName", "buyer", "buyerEmail"]) || "—");
           detailRow(body, "Seller", pickText(d, ["sellerName", "seller", "sellerEmail"]) || "—");
           if (d.price !== undefined && d.price !== null) detailRow(body, "Amount", fmtAmt(d.price, curOf(d)));
+          if (d.itemName) detailRow(body, "Item", d.itemName);
           if (d.fee !== undefined && d.fee !== null) detailRow(body, "Fee (5%)", fmtAmt(d.fee, curOf(d)));
           if (d.total !== undefined && d.total !== null) detailRow(body, "Buyer pays total", fmtAmt(d.total, curOf(d)));
           if (d.paymentMethod) detailRow(body, "Paid via", d.paymentMethod);
@@ -2130,6 +2138,8 @@
             if (d.paymentSender && (d.paymentSender.name || d.paymentSender.account)) parts.push("Payment sent from: " + (d.paymentSender.name || "—") + " (" + (d.paymentSender.account || d.paymentSender.mobile || "—") + ")");
             meta.textContent = parts.join("  •  ");
             if (parts.length) card.appendChild(meta);
+            /* v1.4.42 — Item line on the Approval detail card, same shape as the demo ("Item: <name>", name in purple bold). */
+            if (d.itemName) { var itEl = document.createElement("p"); itEl.className = "deal-item-line"; itEl.textContent = "Item: "; var itB = document.createElement("b"); itB.textContent = d.itemName; itEl.appendChild(itB); card.appendChild(itEl); }
             if (d.paymentSenderMismatch) {
               var warn = document.createElement("div");
               warn.className = "mismatch-warn";
@@ -2288,6 +2298,8 @@
             dl.appendChild(codeEl);
             if (d.price !== undefined && d.price !== null) dl.appendChild(document.createTextNode("  •  " + fmtAmt(d.price, curOf(d))));
             who.appendChild(dl);
+            /* v1.4.42 — Item line on the Approval row (user order, demo Done 7 Dec 2026 ~23:30 PKT). Old deals without a name show no line. */
+            if (d.itemName) { var itEl = document.createElement("div"); itEl.className = "a-item"; itEl.textContent = "Item: "; var itB = document.createElement("b"); itB.textContent = d.itemName; itEl.appendChild(itB); who.appendChild(itEl); }
             row.appendChild(who);
             var result = document.createElement("div");
             result.className = "deal-result";
@@ -2519,6 +2531,7 @@
           var parts = [];
           if (d.price !== undefined && d.price !== null) parts.push("Amount: " + fmtAmt(d.price, curOf(d)));
           if (d.fee !== undefined && d.fee !== null) parts.push("Fee (5%): " + fmtAmt(d.fee, curOf(d)));
+          if (d.itemName) parts.push("Item: " + d.itemName);
           var seller = pickText(d, ["sellerName", "seller", "sellerEmail"]);
           if (seller) parts.push("Seller: " + seller);
           if (d.payMethod) parts.push("Seller method: " + d.payMethod);
@@ -2592,6 +2605,8 @@
           title.className = "deal-title";
           title.textContent = "Deal Code " + (pickText(d, ["dealCode"]) || dealIdOf(d) || "");
           card.appendChild(title);
+          /* v1.4.42 — Item line on the cancel/refund card. */
+          if (d.itemName) { var itEl = document.createElement("p"); itEl.className = "deal-item-line"; itEl.textContent = "Item: "; var itB = document.createElement("b"); itB.textContent = d.itemName; itEl.appendChild(itB); card.appendChild(itEl); }
           var note = document.createElement("p");
           note.className = "release-note";
           note.textContent = d.status === "channel-returned"
@@ -2874,6 +2889,7 @@
           if (d.price !== undefined && d.price !== null) parts.push("Amount: " + fmtAmt(d.price, curOf(d)));
           if (d.fee !== undefined && d.fee !== null) parts.push("Fee (5%): " + fmtAmt(d.fee, curOf(d)));
           if (d.total !== undefined && d.total !== null) parts.push("Total: " + fmtAmt(d.total, curOf(d)));
+          if (d.itemName) parts.push("Item: " + d.itemName);
           var buyer = pickText(d, ["buyerName", "buyer", "buyerEmail"]);
           if (buyer) parts.push("Buyer: " + buyer);
           var seller = pickText(d, ["sellerName", "seller", "sellerEmail"]);
@@ -3261,6 +3277,7 @@
             var sellerName = x.seller && x.seller.fullName ? x.seller.fullName : "Seller";
             sub.textContent = buyerName + "  •  " + sellerName +
               (x.price != null ? "  •  " + fmtAmt(x.price, x.currency || "Rs.") : "") +
+              (x.itemName ? "  •  Item: " + x.itemName : "") +
               (x.disputeReason ? "  •  " + x.disputeReason : "");
             body.appendChild(title); body.appendChild(sub);
             var right = document.createElement("span");
@@ -3384,7 +3401,7 @@
           if (!row && typeof dealOrRow === "string") {
             var dd = (cacheDeals || []).find(function (x) { return dealIdOf(x) === dealOrRow; });
             if (dd) row = { dealId: dealIdOf(dd), dealCode: pickText(dd, ["dealCode"]) || null, dealStatus: dd.status,
-              price: dd.price, fee: dd.fee, total: dd.total, currency: curOf(dd),
+              price: dd.price, fee: dd.fee, total: dd.total, currency: curOf(dd), itemName: dd.itemName || null,
               disputeReason: dd.disputeReason || null,
               buyerId: dd.buyerId, sellerId: dd.sellerId,
               buyer: { fullName: pickText(dd, ["buyerName"]) || "Buyer" },
@@ -3423,6 +3440,7 @@
           if (row.price != null) parts.push("Amount: " + fmtAmt(row.price, cur));
           if (row.fee != null) parts.push("Fee 5%: " + fmtAmt(row.fee, cur));
           if (row.total != null) parts.push("Total: " + fmtAmt(row.total, cur));
+          if (row.itemName) parts.push("Item: " + row.itemName);
           parts.push("Status: " + (row.dealStatus || "disputed"));
           parts.push("Seller: " + sellerName);
           if (row.disputeReason) parts.push("Problem: " + row.disputeReason);
