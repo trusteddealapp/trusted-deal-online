@@ -84,8 +84,8 @@ const AUTO_RELEASE_AFTER_7_DAYS = process.env.AUTO_RELEASE_AFTER_7_DAYS === '1';
 const OWNER_PIN = process.env.OWNER_PIN || '';
 // App version the server expects (v1.4.9). The panel flags any account
 // whose app reports an older versionCode via /api/mydeals.
-const SERVER_APP_VERSION_CODE = 39; /* v1.4.34: matches app versionCode 39 */
-const SERVER_APP_VERSION_NAME = '1.4.34';
+const SERVER_APP_VERSION_CODE = 40; /* v1.4.35: matches app versionCode 40 */
+const SERVER_APP_VERSION_NAME = '1.4.35';
 
 const DEFAULT_SETTINGS = { appName: 'Trusted Deal', appEmail: '', currency: 'Rs.' };
 // Normalises a partial/empty db.json (e.g. the repo's `{}` seed): every missing
@@ -1040,7 +1040,17 @@ const routes = {
     if (!dc) { dc = { id: uid(), type: 'dispute', dealId: d.id, buyerId: d.buyerId, sellerId: d.sellerId, listingId: d.listingId, createdAt: now() }; db.chats.push(dc); }
     d.disputeChatId = dc.id; saveDb();
     db.messages.push({ id: uid(), chatId: d.chatId, senderId: 'system', text: 'Dispute khul gaya — payment freeze hai. Mister Ibrahim faisla karenge.', type: 'system', createdAt: now() });
-    db.messages.push({ id: uid(), chatId: dc.id, senderId: 'system', text: 'Dispute chat — sirf buyer aur Admin. Admin poochhenge: kya masla hai? Buyer masla likhe aur screenshot/file proof bhej de.', type: 'system', createdAt: now() }); saveDb();
+    db.messages.push({ id: uid(), chatId: dc.id, senderId: 'system', text: 'Dispute chat — sirf buyer aur Admin. Admin poochhenge: kya masla hai? Buyer masla likhe aur screenshot/file proof bhej de.', type: 'system', createdAt: now() });
+    /* v1.4.35 — the buyer's REPORT TEXT is a MESSAGE (user order 7 Dec
+       2026 ~13:58 PKT): until now the reason lived ONLY as the
+       d.disputeReason field (the panel showed it only as the "Problem:"
+       line in the summary card). Now it is also written into the
+       dispute-chat store as the buyer's own message, so the admin
+       RECEIVES it in the dispute chat timeline. The app posts the
+       reason ONLY via /api/opendispute (no separate message call), so
+       this cannot duplicate. */
+    if (d.disputeReason) db.messages.push({ id: uid(), chatId: dc.id, senderId: me.id, text: d.disputeReason, type: 'text', createdAt: now() });
+    saveDb();
     return { ok: true, deal: dealPublic(d), disputeChatId: dc.id };
   },
   // Buyer/seller read the dispute chat (their own deal only).
@@ -1324,6 +1334,11 @@ const routes = {
   // ---------- dispute chats with Admin (Owner Panel, OWNER_PIN only) ----------
   'POST /api/admindisputes': (b) => {
     if (!ownerOk(b)) return { ok: false, error: 'Owner PIN ghalat hai.' };
+    /* v1.4.35 — OPEN disputes only (user order 7 Dec 2026 ~13:11 PKT):
+       a resolved dispute (Release to seller / Refund to buyer) leaves
+       this list — its deal + chat + messages stay in the Deals history
+       as evidence (ownerresolve deletes NOTHING). Only a deal whose
+       status is STILL 'disputed' is an open dispute. */
     const list = db.chats.filter(c => c.type === 'dispute').map(c => {
       const d = getDeal(c.dealId);
       const buyer = db.users.find(u => u.id === c.buyerId);
@@ -1342,13 +1357,33 @@ const routes = {
         seller: seller ? { fullName: seller.fullName, email: seller.email } : null,
         lastMessage: db.messages.filter(m => m.chatId === c.id).slice(-1)[0] || null,
         createdAt: c.createdAt };
-    });
+    }).filter(x => x.dealStatus === 'disputed');
     return { ok: true, disputes: list };
   },
   'POST /api/admindisputemessages': (b) => {
     if (!ownerOk(b)) return { ok: false, error: 'Owner PIN ghalat hai.' };
     const d = getDeal(b.dealId); if (!d || !d.disputeChatId) return { ok: false, error: 'Dispute chat nahi mili.' };
-    return { ok: true, dealId: d.id, dealCode: d.dealCode || ensureDealCode(d).dealCode, dealStatus: d.status, messages: db.messages.filter(m => m.chatId === d.disputeChatId).map(disputeMessagePublic) };
+    /* v1.4.35 — ONE TIMELINE (user order 7 Dec 2026 ~13:56 PKT): the
+       dispute screen used to read ONLY the dispute-chat store, so the
+       buyer/seller deal-chat messages (dealMessages — e.g. the seller's
+       "Me is ka ye account check kardiya is pe strik hai") never
+       appeared and the screen showed only the System box. Now the deal
+       thread is merged in, sorted by time, with the same cross-store
+       dedup as /api/admindealthread (a copy in a different store with
+       the same sender + text + time within 2s is shown once). The
+       buyer's report text is in the dispute store itself (opendispute
+       writes it as a message since v1.4.35). The admin's reply box
+       still writes to the dispute chat only. */
+    let msgs = db.messages.filter(m => m.chatId === d.disputeChatId).map(m => ({ ...disputeMessagePublic(m), _src: 'dispute' }));
+    msgs = msgs.concat(db.dealMessages.filter(m => m.dealId === d.id).map(m => ({ ...dealThreadPublic(d, m), _src: 'thread' })));
+    msgs.sort((a, c) => a.createdAt - c.createdAt);
+    const seen = [];
+    msgs = msgs.filter(m => {
+      const dup = seen.find(s => s._src !== m._src && s.senderId === m.senderId && s.text === m.text && Math.abs(s.createdAt - m.createdAt) <= 2000);
+      if (dup) return false;
+      seen.push(m); return true;
+    }).map(m => { const { _src, ...rest } = m; return rest; });
+    return { ok: true, dealId: d.id, dealCode: d.dealCode || ensureDealCode(d).dealCode, dealStatus: d.status, messages: msgs };
   },
   // Admin replies inside the dispute chat (from the Owner Panel).
   'POST /api/adminsendmessage': (b) => {
