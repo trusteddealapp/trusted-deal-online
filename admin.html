@@ -293,7 +293,7 @@
       .conn-bar.checking { background: #fef3c7; color: #92400e; border: 1.5px solid #fcd34d; }
       /* v1.4.17: the red problem boxes are GONE from the panel (user order
          5 Dec 2026 ~21:13 PKT). Problems now live as plain Reports rows
-         inside Chats → Help & Support (.report-row above). */
+         inside the Chats inbox (.report-row above). */
       /* v1.4.9 Inbox: one thread per paid deal */
       .inbox-thread { cursor: pointer; }
       .inbox-thread:hover { border-color: var(--accent); }
@@ -489,9 +489,9 @@
          scrolling part and the reply row is pinned at the bottom.
          The dispute view's Release/Refund buttons stay in the scroll
          area (above the pinned reply), so the pinned footer is only
-         the composer. The support thread is nested inside its list
-         view, so its reply row uses position:sticky instead — same
-         visible effect while the thread is on screen. */
+         the composer. The support thread is its own full view now
+         (v1.4.36), so its reply row uses position:sticky instead —
+         same visible effect while the thread is on screen. */
       #view-dispute-chat.show, #view-direct-chat.show, #view-seller-chat.show {
         display: flex; flex-direction: column;
         position: fixed; inset: 0; z-index: 40;
@@ -1038,14 +1038,17 @@
                Approval / Chats / Help & Support / Disputes carry a small
                red badge (top-right) that shows ONLY when the count is > 0.
                Tap a box for its inner screen — it opens as a NEW FULL
-               screen, not below. -->
+               screen, not below.
+               v1.4.36 — Help & Support box REMOVED completely (user order
+               7 Dec 2026 ~14:51 PKT): 5 boxes now. Row 1: Verified Users,
+               Approval, Deals. Row 2: Chats, Disputes. Help requests +
+               Reports live in the Chats inbox now — no box of their own. -->
           <div id="view-main" class="view show">
             <div class="counts" id="countsGrid">
               <button type="button" class="count-box" id="boxUsers"><div class="num" id="countUsers">–</div><div class="lbl">Verified Users</div></button>
               <button type="button" class="count-box" id="boxApproval"><span class="box-badge" id="badgeApproval" style="display:none"></span><div class="num" id="countApproval">–</div><div class="lbl">Approval</div></button>
               <button type="button" class="count-box" id="boxDeals"><div class="num" id="countDeals">–</div><div class="lbl">Deals</div></button>
               <button type="button" class="count-box" id="boxChats"><span class="box-badge" id="badgeChats" style="display:none"></span><div class="num" id="countChats">–</div><div class="lbl">Chats</div></button>
-              <button type="button" class="count-box" id="boxSupport"><span class="box-badge" id="badgeSupport" style="display:none"></span><div class="num" id="countSupport">–</div><div class="lbl">Help &amp; Support</div></button>
               <button type="button" class="count-box" id="boxDisputes"><span class="box-badge" id="badgeDisputes" style="display:none"></span><div class="num" id="countDisputes">–</div><div class="lbl">Disputes</div></button>
             </div>
             <p class="main-hint">Tap a box to open it</p>
@@ -1075,7 +1078,7 @@
                  (Approval detail). v1.4.19: the old deal-thread re-entry
                  in Chats is retired — release/refund now also live in the
                  dispute chat screen. No Reports section here — reports live
-                 in the Help Support view. -->
+                 in the Chats inbox. -->
             <div id="approvalListWrap">
               <div class="section">
                 <h3>Payment approvals</h3>
@@ -1093,24 +1096,26 @@
             <div class="inner-head"><button type="button" class="back-btn" data-back="main" aria-label="Back">←</button><h2>Inbox — Chats</h2></div>
             <!-- v1.4.19 — CHATS REDESIGN (user corrections 5 Dec 2026
                  ~22:56 + ~23:04 PKT): tap the Chats box → the Inbox
-                 opens DIRECTLY. "Help & Support" appears NOWHERE on
-                 this screen — not as a row, not as a card, not as a
-                 title/header (the 23:00 "title" idea was cancelled by
-                 the user, angry, ~23:04 PKT). Below the header the
-                 names show: Normal chat only (rows with ">" +
-                 unread-count badge).
+                 opens DIRECTLY. Below the header the rows show newest
+                 message on TOP: direct chats, help requests and Reports
+                 merged into ONE list, sorted by latest activity.
                  v1.4.35 — the separate "Dispute chat" section is GONE
                  from here completely (user order 7 Dec 2026 ~13:11
                  PKT): disputes live ONLY in the Disputes box on the
                  main screen (tap → dispute list → Chat → dispute chat
                  screen, unchanged).
+                 v1.4.36 — Help & Support box is GONE from the main
+                 screen (user order 7 Dec 2026 ~14:51 PKT): ALL help
+                 requests (any topic) + Reports arrive HERE in the
+                 inbox and count toward the Chats red badge. Tapping a
+                 help row opens its thread in a NEW FULL screen.
                  The chat box is a HELPLINE. No Complete/Cancel row
                  labels; deal status stays visible inside each chat's
                  deal card. Tapping any row opens its chat in a NEW
                  FULL screen — never inline below on this screen. -->
             <div class="section">
               <h3>Normal chat</h3>
-              <p class="section-note">Users se seedha chat — kisi user par tap karein, chat alag screen mein khulegi. Unread messages ka count row par dikhta hai. Call button kahin nahi hai.</p>
+              <p class="section-note">Users se seedha chat, help requests aur reports — sab yahin aati hain, newest message sab se upar. Kisi row par tap karein, chat alag screen mein khulegi. Unread messages ka count row par dikhta hai. Call button kahin nahi hai.</p>
               <div id="normalChatsList"></div>
             </div>
           </div>
@@ -1148,6 +1153,13 @@
             <div class="section">
               <div id="disputeDealSummary"></div>
               <div id="disputeMessages" class="chat-messages"></div>
+              <!-- v1.4.36 — DESTINATION ACCOUNTS (user order 7 Dec 2026
+                   ~14:55 PKT): Release shows the SELLER's payout account
+                   and Refund shows the BUYER's refund account, with Copy
+                   buttons — rendered by renderDisputeAccountBoxes() on
+                   every open, so the admin sees where the money goes
+                   BEFORE deciding and after. -->
+              <div id="disputeAccountBoxes"></div>
               <div class="deal-actions">
                 <button class="btn-open" id="disputeSellerChatBtn" type="button">💬 Chat with seller — <span id="disputeSellerName"></span></button>
               </div>
@@ -1196,23 +1208,17 @@
             <div class="deal-result" id="sellerChatResult" aria-live="polite"></div>
           </div>
 
-          <div class="view" id="view-support">
-            <div class="inner-head"><button type="button" class="back-btn" data-back="main" aria-label="Back">←</button><h2>Help &amp; Support</h2></div>
-            <!-- v1.4.17 — Help & Support is its OWN full inner screen.
-                 v1.4.20: the 5th main-screen box opens it (user order
-                 6 Dec 2026 ~01:34 PKT — the 5th box IS Help & Support).
-                 It is NOT linked from the Chats screen (user order
-                 5 Dec 2026 ~23:04 PKT — no Help & Support step in
-                 Chats). Help requests + Reports live here.
-                 Section 1: users ki help requests. Section 2: Reports —
-                 system problems / reports (check-expired etc.) arrive here
-                 as plain rows, NOT as red boxes on the main screen. -->
+          <!-- v1.4.36 — Help & Support THREAD is its OWN full view now
+               (user order 7 Dec 2026 ~14:51 PKT): the Help & Support
+               BOX is gone from the main screen and the help-request
+               LIST + Reports live in the Chats inbox (merged list,
+               newest first). Tapping a help row in the inbox opens
+               THIS thread view. Back goes to Chats, never to main.
+               Reply + Mark Resolved work exactly as before. -->
+          <div class="view" id="view-support-chat">
+            <div class="inner-head"><button type="button" class="back-btn" data-back="chats" aria-label="Back to Chats">←</button><h2>Support chat</h2></div>
             <div class="section">
-              <h3>Help requests</h3>
-              <p class="section-note">Users ki help requests — naam, topic, time aur status. Kisi request par tap karein, poori chat dekhein aur wahin se jawab bhejein. Open count sirf Open requests ka hai (Replied open nahi hai).</p>
-              <p class="section-note" id="supportOpenCount"></p>
-              <div id="supportList"></div>
-              <div id="supportThreadBox" style="display:none">
+              <div id="supportThreadBox">
                 <div class="chat-head"><span id="supportThreadTitle">Support chat</span><span class="deal-status" id="supportThreadStatus"></span></div>
                 <div id="supportMessages" class="chat-messages"></div>
                 <div class="chat-input-row">
@@ -1221,15 +1227,10 @@
                 </div>
                 <div class="deal-actions">
                   <button class="btn-open" id="supportResolveBtn" type="button">Mark Resolved</button>
-                  <button class="btn-open" id="supportBackBtn" type="button">← Back to Help &amp; Support</button>
+                  <button class="btn-open" id="supportBackBtn" type="button">← Back to Chats</button>
                 </div>
                 <div class="deal-result" id="supportThreadResult" aria-live="polite"></div>
               </div>
-            </div>
-            <div class="section">
-              <h3>Reports</h3>
-              <p class="section-note">Reports aur system problems yahan aati hain — jaise deal ka time khatam ho gaya aur buyer ne na Confirm kiya na Dispute. Koi report ho to us par tap karke theek karein.</p>
-              <div id="reportsList"></div>
             </div>
           </div>
 
@@ -1342,8 +1343,8 @@
         var _pollTimer = null;
         /* v1.4.17 — the red problem boxes are GONE from the main screen
            (user order 5 Dec 2026 ~21:13 PKT). Problems are only cached
-           here and shown as plain rows under Chats → Help & Support →
-           Reports (renderReports). Nothing is shown in red anywhere. */
+           here and shown as plain rows in the Chats inbox (merged
+           list). Nothing is shown in red anywhere. */
         var cacheProblems = [];
         var problemsDown = false;
         var cacheUsers = [];
@@ -1369,7 +1370,7 @@
         /* v1.4.16: 4 boxes on the main screen, each opens its inner
            screen (back arrow returns to main). No tabs row any more. */
         function showView(name) {
-          ["main", "users", "approval", "chats", "deals", "support", "disputes", "dispute-chat", "direct-chat", "seller-chat"].forEach(function (v) {
+          ["main", "users", "approval", "chats", "deals", "support-chat", "disputes", "dispute-chat", "direct-chat", "seller-chat"].forEach(function (v) {
             var el = document.getElementById("view-" + v);
             if (el) el.classList.toggle("show", v === name);
           });
@@ -1382,20 +1383,18 @@
           /* v1.4.19 — leaving a chat view clears its "open" state, so a
              later loadPanel refresh never re-opens a chat the admin
              already went back from. */
-          if (name === "chats" || name === "main" || name === "disputes") { openDisputeDealId = null; openDispute = null; openDirectUserId = null; openSellerUserId = null; openSellerDealCode = null; openSellerName = null; }
+          if (name === "chats" || name === "main" || name === "disputes") { openDisputeDealId = null; openDispute = null; openDirectUserId = null; openSellerUserId = null; openSellerDealCode = null; openSellerName = null; openSupportRequestId = null; }
           else if (name === "dispute-chat") { openSellerUserId = null; openSellerDealCode = null; openSellerName = null; }
           if (name === "chats") renderInboxSections();
           if (name === "disputes") renderDisputesList();
           if (name === "approval") refreshApprovalLists();
           if (name === "deals") { openDealDetailId = null; document.getElementById("dealDetailBox").style.display = "none"; document.getElementById("dealsListWrap").style.display = "block"; renderDealsView(); }
           if (name === "users") renderUsersView(cacheUsers);
-          if (name === "support") { loadSupport(); renderReports(); }
         }
         document.getElementById("boxUsers").addEventListener("click", function () { showView("users"); });
         document.getElementById("boxApproval").addEventListener("click", function () { showView("approval"); });
         document.getElementById("boxChats").addEventListener("click", function () { showView("chats"); });
         document.getElementById("boxDeals").addEventListener("click", function () { showView("deals"); });
-        document.getElementById("boxSupport").addEventListener("click", function () { showView("support"); });
         document.getElementById("boxDisputes").addEventListener("click", function () { showView("disputes"); });
         document.querySelectorAll("[data-back]").forEach(function (b) {
           b.addEventListener("click", function () {
@@ -1461,9 +1460,14 @@
           var map = [
             ["countUsers", "users"],
             ["countApproval", "approvals"],
-            ["countChats", "chats"],
             ["countDeals", "deals"]
           ];
+          /* v1.4.36 — countChats is NOT in this map any more (item 4):
+             the server counts.chats counts DEAL chats, but the inbox
+             lists direct threads, so the server number would disagree
+             with the rows. updateMainBadges derives countChats from
+             cacheDirectChats (threads with messages) instead, and no
+             setCounts call can overwrite it afterwards. */
           map.forEach(function (pair) {
             var v = src[pair[1]];
             if (typeof v === "number" && isFinite(v)) {
@@ -2335,10 +2339,10 @@
         /* v1.4.20 — main-screen badges (approved demo 6 Dec 2026):
            small red badge top-right of a box, shown ONLY when the
            count is > 0. Approval = pending approvals + release/refund
-           rows (same count as the Approval box number). Help & Support
-           = open help requests + reports (Reports rows). Disputes =
-           open disputes. All counts come from the live caches fed by
-           the server — never hardcoded. */
+           rows (same count as the Approval box number). Chats =
+           unread direct messages + open help requests + reports.
+           Disputes = open disputes. All counts come from the live
+           caches fed by the server — never hardcoded. */
         function setBoxBadge(id, n) {
           var el = document.getElementById(id);
           if (!el) return;
@@ -2350,37 +2354,37 @@
             el.textContent = "";
           }
         }
-        /* v1.4.35 — DEAL-TOPIC support requests badge CHATS, never Help &
-           Support (user order 7 Dec 2026 ~13:09 PKT): a "Payment problem"
-           or "Deal problem" request is a DEAL message, so its open count
-           goes to the Chats badge (with the direct-chat unread count).
-           The Help & Support badge is only for ACCOUNT issues ("Account /
-           OTP problem", "How it Works") + Reports. The requests still
-           LIST inside Help & Support — only the BADGE routing changes. */
-        function isDealSupportTopic(topic) {
-          return topic === "Payment problem" || topic === "Deal problem";
+        /* v1.4.36 — CHATS BADGE + BOX NUMBER (user order 7 Dec 2026
+           ~14:51 PKT, supersedes the v1.4.35 deal-topic split): the
+           Help & Support box is GONE, so ALL open help requests (ANY
+           topic) + ALL reports count toward the Chats badge, with the
+           direct-chat unread count. The old deal-topic-only split
+           is deleted. The big Chats number is DERIVED from the same
+           data the inbox renders (direct threads with at least one
+           message — item 4): it is set in updateMainBadges, never
+           from the server counts (setCounts no longer maps
+           countChats), so the number and the inbox rows can never
+           disagree. Disputes and deal chats NEVER feed this badge or
+           number (guardrail 7 Dec ~14:57 PKT). */
+        function directChatsWithMessages() {
+          return (cacheDirectChats || []).filter(function (x) { return x && (Number(x.messagesCount) || 0) > 0; });
         }
         function chatsUnreadCount() {
           var directUnread = (cacheDirectChats || []).reduce(function (n, x) { return n + (Number(x && x.unreadCount) || 0); }, 0);
-          var dealTopicOpen = (cacheSupportRequests || []).filter(function (x) { return x && x.status === "open" && isDealSupportTopic(x.topic); }).length;
-          return directUnread + dealTopicOpen;
+          var openReq = (cacheSupportRequests || []).filter(function (x) { return x && x.status === "open"; }).length;
+          var reportsN = (cacheProblems || []).length;
+          return directUnread + openReq + reportsN;
         }
         function updateMainBadges() {
           updateApprovalCount();
-          var openReq = (cacheSupportRequests || []).filter(function (x) { return x && x.status === "open"; }).length;
-          var dealTopicOpen = (cacheSupportRequests || []).filter(function (x) { return x && x.status === "open" && isDealSupportTopic(x.topic); }).length;
-          var accountOpen = openReq - dealTopicOpen;
-          var reportsN = (cacheProblems || []).length;
-          var supportN = accountOpen + reportsN;
-          setBoxBadge("badgeSupport", supportN);
-          var cs = document.getElementById("countSupport");
-          if (cs) cs.textContent = String(supportN);
           /* v1.4.35 — CHATS UNREAD BADGE (user screenshots 7 Dec 2026
              ~13:09 PKT: the Chats box showed a plain number with NO red
-             badge while Help & Support and Disputes had one): unread
-             direct-chat messages + open DEAL-topic support requests. The
-             big number in the box stays the thread count (setCounts). */
+             badge while Help & Support and Disputes had one). v1.4.36:
+             unread direct-chat messages + ALL open help requests +
+             ALL reports. */
           setBoxBadge("badgeChats", chatsUnreadCount());
+          var cc = document.getElementById("countChats");
+          if (cc) cc.textContent = String(directChatsWithMessages().length);
           var dispN = (cacheDisputes || []).length;
           setBoxBadge("badgeDisputes", dispN);
           var cd = document.getElementById("countDisputes");
@@ -2388,8 +2392,6 @@
         }
         function setSupportCache(requests) {
           cacheSupportRequests = Array.isArray(requests) ? requests : [];
-          var openCount = cacheSupportRequests.filter(function (x) { return x && x.status === "open"; }).length;
-          if (supportOpenCount) supportOpenCount.textContent = openCount + " open request" + (openCount === 1 ? "" : "s");
           updateMainBadges();
         }
         /* v1.4.18 — RELEASE CARD (moved inside the Approval detail):
@@ -2872,7 +2874,7 @@
         }
         function currentView() {
           var found = "main";
-          ["main", "users", "approval", "chats", "deals", "support", "disputes"].forEach(function (v) {
+          ["main", "users", "approval", "chats", "deals", "support-chat", "disputes"].forEach(function (v) {
             var el = document.getElementById("view-" + v);
             if (el && el.classList.contains("show")) found = v;
           });
@@ -2909,7 +2911,6 @@
             else if (cur === "users") renderUsersView(cacheUsers);
             else if (cur === "chats") renderInboxSections();
             else if (cur === "disputes") renderDisputesList();
-            else if (cur === "support" && !openSupportRequestId) renderSupport(cacheSupportRequests);
             updateMainBadges();
           }).catch(function () {});
         }
@@ -3006,31 +3007,37 @@
           });
         }
 
-        /* ---------- v1.4.19 — CHATS REDESIGN: the Chats screen (title
-           "Help & Support") holds TWO sections — Normal chat and
-           Dispute chat. Tapping a row opens a NEW FULL screen; nothing
-           renders inline below on this screen any more. ---------- */
-        /* v1.4.35 — Chats inbox is Normal chat ONLY (user order 7 Dec
-           2026 ~13:11 PKT): the separate "Dispute chat" section is
-           GONE — renderInboxDisputes is deleted. Disputes live ONLY in
-           the Disputes box (renderDisputesList → openDisputeChat). */
-        function renderInboxSections() {
-          renderNormalChats(cacheDirectChats);
+        /* ---------- v1.4.19 — CHATS REDESIGN: tapping a row opens a
+           NEW FULL screen; nothing renders inline below on this
+           screen any more. ----------
+           v1.4.35 — the separate "Dispute chat" section is GONE from
+           here completely (user order 7 Dec 2026 ~13:11 PKT):
+           disputes live ONLY in the Disputes box (renderDisputesList
+           → openDisputeChat).
+           v1.4.36 — MERGED INBOX, NEWEST FIRST (user order 7 Dec 2026
+           ~14:51 PKT): ONE list from direct chats + help requests +
+           reports, sorted by latest activity DESC. Direct rows: ONLY
+           users with at least one direct message (messagesCount > 0
+           — item 4; the box number is derived from this same filtered
+           list). Support rows: every help request, any topic, open or
+           replied, tap → its thread. Report rows: plain, non-navigating,
+           with their Resolve button. NOTHING is lost — resolved/replied
+           requests render too. Disputes and deal chats NEVER enter this
+           list (guardrail 7 Dec ~14:57 PKT: disputes live ONLY in the
+           Disputes box, deal chats ONLY in the deal chat). ---------- */
+        function inboxTs(v) {
+          var n = Number(v) || 0;
+          return isFinite(n) && n > 0 ? n : 0;
         }
-        function renderNormalChats(chats) {
-          normalChatsList.innerHTML = "";
-          if (!Array.isArray(chats) || chats.length === 0) {
-            var empty = document.createElement("div");
-            empty.className = "empty";
-            empty.textContent = "No users to chat with yet.";
-            normalChatsList.appendChild(empty);
-            return;
-          }
-          chats.forEach(function (x) {
+        function renderInboxSections() {
+          var entries = [];
+          /* Direct chats — filtered to users with messages (item 4). */
+          directChatsWithMessages().forEach(function (x) {
             if (!x || typeof x !== "object") return;
             var item = document.createElement("button");
             item.type = "button";
             item.className = "direct-item" + (openDirectUserId === x.userId ? " active" : "");
+            item.setAttribute("data-kind", "direct");
             var av = document.createElement("span");
             av.className = "avatar";
             av.textContent = avatarInitial(x.fullName);
@@ -3058,8 +3065,94 @@
             right.appendChild(chev);
             item.appendChild(av); item.appendChild(body); item.appendChild(right);
             item.addEventListener("click", function () { openDirectChat(x.userId); });
-            normalChatsList.appendChild(item);
+            entries.push({ ts: inboxTs(x.lastMessage && x.lastMessage.createdAt), el: item });
           });
+          /* Help requests — every request, any topic, any status. */
+          (cacheSupportRequests || []).forEach(function (x) {
+            if (!x || typeof x !== "object") return;
+            var item = document.createElement("button");
+            item.type = "button";
+            item.className = "direct-item" + (openSupportRequestId === x.id ? " active" : "");
+            item.setAttribute("data-kind", "support");
+            var nm = (x.user && (x.user.fullName || x.user.email)) || "User";
+            var av = document.createElement("span");
+            av.className = "avatar";
+            av.textContent = avatarInitial(nm);
+            var body = document.createElement("span");
+            body.className = "c-body";
+            var title = document.createElement("div");
+            title.className = "c-title";
+            title.textContent = nm + " — " + (x.topic || "Support");
+            var sub = document.createElement("div");
+            sub.className = "c-sub";
+            var st = x.status === "resolved" ? "Resolved" : (x.status === "replied" ? "Replied" : "Open");
+            sub.textContent = st + " • " + supportTimeAgo(x.updatedAt || x.createdAt) +
+              (x.lastMessage && x.lastMessage.text ? "  •  Last: " + x.lastMessage.text : "");
+            body.appendChild(title); body.appendChild(sub);
+            var right = document.createElement("span");
+            right.className = "c-right";
+            if (x.status === "open") {
+              var openPill = document.createElement("span");
+              openPill.className = "deal-status";
+              openPill.textContent = "Open";
+              right.appendChild(openPill);
+            }
+            var chev = document.createElement("span");
+            chev.className = "row-chev";
+            chev.textContent = "›";
+            right.appendChild(chev);
+            item.appendChild(av); item.appendChild(body); item.appendChild(right);
+            item.addEventListener("click", function () { openSupportThread(x.id); });
+            entries.push({ ts: inboxTs(x.updatedAt || (x.lastMessage && x.lastMessage.createdAt)), el: item });
+          });
+          /* Reports — plain rows, same content as the old Reports list. */
+          if (problemsDown) {
+            var down = document.createElement("div");
+            down.className = "report-row";
+            down.setAttribute("data-kind", "report");
+            var db = document.createElement("b");
+            db.textContent = "Server nahi mil raha";
+            down.appendChild(db);
+            var dt = document.createElement("div");
+            dt.textContent = "Panel live nahi hai. Connection ya server check karein.";
+            down.appendChild(dt);
+            entries.push({ ts: 0, el: down });
+          } else {
+            (cacheProblems || []).forEach(function (pr) {
+              if (!pr || typeof pr !== "object") return;
+              var row = document.createElement("div");
+              row.className = "report-row";
+              row.setAttribute("data-kind", "report");
+              var b = document.createElement("b");
+              b.textContent = (pr.kind || "masla");
+              row.appendChild(b);
+              var t = document.createElement("div");
+              t.textContent = pr.message || "";
+              row.appendChild(t);
+              if (pr.dealCode) { var dc = document.createElement("div"); dc.className = "p-deal"; dc.textContent = "Deal " + pr.dealCode; row.appendChild(dc); }
+              if (pr.at) { var at = document.createElement("div"); at.className = "p-deal"; at.textContent = new Date(pr.at).toLocaleString(); row.appendChild(at); }
+              if (pr.issueId) {
+                var rb = document.createElement("button");
+                rb.type = "button"; rb.className = "btn-open"; rb.textContent = "✓ Theek ho gaya — Resolve";
+                rb.addEventListener("click", function () {
+                  rb.disabled = true;
+                  postJson("/api/adminresolveissue", { ownerPin: ownerPin, id: pr.issueId }).then(function () { pollProblems(); });
+                });
+                row.appendChild(rb);
+              }
+              entries.push({ ts: inboxTs(pr.at), el: row });
+            });
+          }
+          normalChatsList.innerHTML = "";
+          if (!entries.length) {
+            var empty = document.createElement("div");
+            empty.className = "empty";
+            empty.textContent = "No users to chat with yet.";
+            normalChatsList.appendChild(empty);
+            return;
+          }
+          entries.sort(function (a, b) { return b.ts - a.ts; });
+          entries.forEach(function (e) { normalChatsList.appendChild(e.el); });
         }
         /* v1.4.20 — Disputes list screen (6th box). The header count
            is taken from the SAME array as the rows, so the count and
@@ -3126,6 +3219,93 @@
           });
         }
 
+        /* v1.4.36 — DESTINATION ACCOUNTS in the dispute chat (user order
+           7 Dec 2026 ~14:55 PKT): Release must show the SELLER's payout
+           account and Refund the BUYER's refund account (method + holder
+           + number, Copy). Data comes from the dispute row
+           (/api/admindisputes now carries payDetails, refundAccount,
+           paymentSender, paymentMethod); if the row lacks a field, the
+           full deal in cacheDeals (adminDeal spread) fills it in, so a
+           resolved dispute opened from Deals history shows the accounts
+           too. Refund fallback: if the buyer has not sent a refund
+           account yet, show the payment-from account (paymentSender)
+           with a clear note — NEVER a blank. */
+        function disputeAccountData(row) {
+          var d = {};
+          var dd = null;
+          if (row && row.dealId) dd = (cacheDeals || []).find(function (x) { return dealIdOf(x) === row.dealId; });
+          if (dd) Object.keys(dd).forEach(function (k) { d[k] = dd[k]; });
+          if (row) Object.keys(row).forEach(function (k) { if (row[k] !== undefined && row[k] !== null) d[k] = row[k]; });
+          if (!d.payMethod && d.paymentMethod) d.payMethod = d.paymentMethod;
+          if (!d.paymentMethod && d.payMethod) d.paymentMethod = d.payMethod;
+          return d;
+        }
+        function buildDisputeRefundBox(d) {
+          var box = document.createElement("div");
+          box.className = "refund-acct-box";
+          var title = document.createElement("p");
+          title.className = "refund-acct-title";
+          title.textContent = "Buyer Refund Account";
+          box.appendChild(title);
+          function rRow(lbl, val, withCopy) {
+            var row = document.createElement("div");
+            row.className = "refund-acct-row";
+            var l = document.createElement("span");
+            l.className = "ra-lbl";
+            l.textContent = lbl;
+            var v = document.createElement("span");
+            v.className = "ra-val" + (withCopy ? " mono" : "");
+            v.textContent = val;
+            row.appendChild(l); row.appendChild(v);
+            if (withCopy) row.appendChild(copyBtnFor(val));
+            box.appendChild(row);
+          }
+          var ra = d && d.refundAccount;
+          if (ra && (ra.accountNumber || ra.trc20)) {
+            if (ra.method === "Bank Transfer") {
+              rRow("Bank Name", ra.bankName || "—", false);
+              rRow("Account Holder Name", ra.holderName || "—", false);
+              rRow("IBAN", ra.iban || "—", true);
+              rRow("Account Number", ra.accountNumber || "—", true);
+            } else if (ra.method === "Binance USDT") {
+              if (ra.holderName) rRow("Account Holder Name", ra.holderName, false);
+              rRow("TRC20 Address", ra.trc20 || ra.accountNumber || "—", true);
+            } else {
+              rRow("Account Holder Name", ra.holderName || "—", false);
+              rRow("Account Number", ra.accountNumber || "—", true);
+            }
+            if (ra.method) rRow("Payment Method", ra.method, false);
+            var note = document.createElement("p");
+            note.className = "refund-acct-note";
+            note.textContent = "Refund sirf isi account par bhejein.";
+            box.appendChild(note);
+          } else {
+            var ps = d && d.paymentSender;
+            if (ps && (ps.account || ps.mobile)) {
+              var fbNote = document.createElement("p");
+              fbNote.className = "refund-acct-note";
+              fbNote.textContent = "Buyer ne refund account abhi nahi bheja — payment jis account se aayi thi, wahi dikhaya ja raha hai.";
+              box.appendChild(fbNote);
+              rRow("Account Holder Name", ps.name || pickText(d, ["buyerName"]) || "—", false);
+              rRow("Account Number", ps.account || ps.mobile || "—", true);
+              if (d.paymentMethod) rRow("Payment Method", d.paymentMethod, false);
+            } else {
+              var none = document.createElement("p");
+              none.className = "refund-acct-none";
+              none.textContent = "Buyer ka refund account nahi mila — refund se pehle buyer se account lein.";
+              box.appendChild(none);
+            }
+          }
+          return box;
+        }
+        function renderDisputeAccountBoxes(row) {
+          var host = document.getElementById("disputeAccountBoxes");
+          if (!host) return;
+          host.innerHTML = "";
+          var d = disputeAccountData(row);
+          host.appendChild(buildSellerPayoutBox(d));
+          host.appendChild(buildDisputeRefundBox(d));
+        }
         function openDisputeChat(dealOrRow, fromView) {
           if (!ownerPin) {
             clearMessages();
@@ -3149,6 +3329,11 @@
               buyerId: dd.buyerId, sellerId: dd.sellerId,
               buyer: { fullName: pickText(dd, ["buyerName"]) || "Buyer" },
               seller: { fullName: pickText(dd, ["sellerName"]) || "Seller" },
+              /* v1.4.36 — resolved-dispute fallback: copy the account
+                 fields from the full deal so the dispute chat shows the
+                 seller payout + buyer refund accounts as evidence too. */
+              payDetails: dd.payDetails || null, refundAccount: dd.refundAccount || null,
+              paymentSender: dd.paymentSender || null, paymentMethod: dd.paymentMethod || dd.payMethod || null,
               lastMessage: null };
           }
           if (!row) return;
@@ -3185,6 +3370,7 @@
           sum.appendChild(nm); sum.appendChild(meta);
           disputeDealSummary.innerHTML = "";
           disputeDealSummary.appendChild(sum);
+          renderDisputeAccountBoxes(row);
           disputeChatResult.className = "deal-result";
           disputeChatResult.textContent = "";
           showView("dispute-chat");
@@ -3598,8 +3784,8 @@
         /* v1.4.17 — the red problem system is GONE from the main screen
            (user order 5 Dec 2026 ~21:13 PKT — supersedes the v1.4.9 rule
            that problems show in red on the panel). Problems are only
-           CACHED here (setProblems) and shown as plain rows under
-           Chats → Help & Support → Reports (renderReports). The
+           CACHED here (setProblems) and shown as plain rows in the
+           Chats inbox (merged list). The
            underlying deal logic is untouched: TD-225086 (deal time ended,
            buyer neither Confirmed nor Disputed, payment held, no
            auto-release) still waits for his expiry decision — only the
@@ -3607,54 +3793,11 @@
         function setProblems(problems, down) {
           cacheProblems = Array.isArray(problems) ? problems : [];
           problemsDown = !!down;
-          renderReports();
+          /* v1.4.36 — reports render in the Chats inbox (merged list),
+             never a separate Reports screen any more. Re-render the
+             inbox when it is open; the badge is refreshed below. */
+          if (currentView() === "chats") renderInboxSections();
           updateMainBadges();
-        }
-        function renderReports() {
-          var host = document.getElementById("reportsList");
-          if (!host) return;
-          host.innerHTML = "";
-          if (problemsDown) {
-            var down = document.createElement("div");
-            down.className = "report-row";
-            var db = document.createElement("b");
-            db.textContent = "Server nahi mil raha";
-            down.appendChild(db);
-            var dt = document.createElement("div");
-            dt.textContent = "Panel live nahi hai. Connection ya server check karein.";
-            down.appendChild(dt);
-            host.appendChild(down);
-            return;
-          }
-          if (!cacheProblems.length) {
-            var empty = document.createElement("div");
-            empty.className = "empty";
-            empty.textContent = "Koi report nahi hai.";
-            host.appendChild(empty);
-            return;
-          }
-          cacheProblems.forEach(function (pr) {
-            var row = document.createElement("div");
-            row.className = "report-row";
-            var b = document.createElement("b");
-            b.textContent = (pr.kind || "masla");
-            row.appendChild(b);
-            var t = document.createElement("div");
-            t.textContent = pr.message || "";
-            row.appendChild(t);
-            if (pr.dealCode) { var dc = document.createElement("div"); dc.className = "p-deal"; dc.textContent = "Deal " + pr.dealCode; row.appendChild(dc); }
-            if (pr.at) { var at = document.createElement("div"); at.className = "p-deal"; at.textContent = new Date(pr.at).toLocaleString(); row.appendChild(at); }
-            if (pr.issueId) {
-              var rb = document.createElement("button");
-              rb.type = "button"; rb.className = "btn-open"; rb.textContent = "✓ Theek ho gaya — Resolve";
-              rb.addEventListener("click", function () {
-                rb.disabled = true;
-                postJson("/api/adminresolveissue", { ownerPin: ownerPin, id: pr.issueId }).then(function () { pollProblems(); });
-              });
-              row.appendChild(rb);
-            }
-            host.appendChild(row);
-          });
         }
         function pollProblems() {
           if (!ownerPin) return Promise.resolve();
@@ -3669,17 +3812,16 @@
           _pollTimer = setInterval(function () {
             pollProblems();
             refreshLists();
-            if (currentView() === "support" && !openSupportRequestId) loadSupport();
-            if (currentView() === "support") renderReports();
           }, 10000);
         }
 
         /* ---------- v1.4.15: Help & Support inbox ----------
            Users send help requests from Profile → Help & Support; they
-           land here with name, topic, time and Open/Replied status.
-           Open is counted from status === 'open' only (a Replied request
-           is NOT open). Tap a request to open the full thread and reply. */
-        var supportList = document.getElementById("supportList");
+           land in the CHATS inbox (v1.4.36: the Help & Support box and
+           its list screen are gone) with name, topic, time and
+           Open/Replied status. Open is counted from status === 'open'
+           only (a Replied request is NOT open). Tap a request in the
+           inbox to open the full thread (view-support-chat) and reply. */
         var supportThreadBox = document.getElementById("supportThreadBox");
         var supportThreadTitle = document.getElementById("supportThreadTitle");
         var supportThreadStatus = document.getElementById("supportThreadStatus");
@@ -3689,7 +3831,6 @@
         var supportResolveBtn = document.getElementById("supportResolveBtn");
         var supportBackBtn = document.getElementById("supportBackBtn");
         var supportThreadResult = document.getElementById("supportThreadResult");
-        var supportOpenCount = document.getElementById("supportOpenCount");
         var openSupportRequestId = null;
         var cacheSupportRequests = [];
 
@@ -3700,41 +3841,14 @@
           var h = Math.floor(m / 60); if (h < 24) return h + "h ago";
           return Math.floor(h / 24) + "d ago";
         }
-        function renderSupport(requests) {
-          supportList.innerHTML = "";
-          if (!Array.isArray(requests) || requests.length === 0) {
-            var empty = document.createElement("div");
-            empty.className = "empty";
-            empty.textContent = "No help requests yet.";
-            supportList.appendChild(empty);
-            return;
-          }
-          requests.forEach(function (x) {
-            if (!x || typeof x !== "object") return;
-            var item = document.createElement("button");
-            item.type = "button";
-            item.className = "chat-item" + (openSupportRequestId === x.id ? " active" : "");
-            var title = document.createElement("div");
-            title.className = "c-title";
-            var nm = (x.user && (x.user.fullName || x.user.email)) || "User";
-            title.textContent = nm + " — " + (x.topic || "Support");
-            var sub = document.createElement("div");
-            sub.className = "c-sub";
-            var st = x.status === "resolved" ? "Resolved" : (x.status === "replied" ? "Replied" : "Open");
-            sub.textContent = st + " • " + supportTimeAgo(x.updatedAt || x.createdAt) +
-              (x.lastMessage && x.lastMessage.text ? "  •  Last: " + x.lastMessage.text : "");
-            item.appendChild(title);
-            item.appendChild(sub);
-            item.addEventListener("click", function () { openSupportThread(x.id); });
-            supportList.appendChild(item);
-          });
-        }
         function loadSupport() {
           if (!ownerPin) return;
           postJson("/api/adminsupportrequests", { ownerPin: ownerPin }).then(function (r) {
             if (!r.ok || !r.data || !r.data.ok) return;
             setSupportCache(r.data.requests || []);
-            renderSupport(cacheSupportRequests);
+            /* v1.4.36 — the help-request list lives in the Chats inbox
+               (renderInboxSections), not in a support list any more. */
+            if (currentView() === "chats") renderInboxSections();
           }).catch(function () {});
         }
         function renderSupportMessages(messages) {
@@ -3765,6 +3879,7 @@
           supportThreadBox.style.display = "block";
           supportThreadResult.className = "deal-result";
           supportThreadResult.textContent = "";
+          showView("support-chat");
           postJson("/api/adminsupportmessages", { ownerPin: ownerPin, requestId: id }).then(function (r) {
             if (!r.ok || !r.data || !r.data.ok) {
               supportMessages.innerHTML = "";
@@ -3779,7 +3894,6 @@
             supportThreadStatus.textContent = req.status === "resolved" ? "Resolved" : (req.status === "replied" ? "Replied" : "Open");
             supportResolveBtn.textContent = req.status === "resolved" ? "Reopen Request" : "Mark Resolved";
             renderSupportMessages(r.data.messages || []);
-            renderSupport(cacheSupportRequests);
           }).catch(function () {
             supportThreadResult.className = "deal-result show err";
             supportThreadResult.textContent = REACH_ERROR;
@@ -3788,7 +3902,7 @@
         function closeSupportThread() {
           supportThreadBox.style.display = "none";
           openSupportRequestId = null;
-          renderSupport(cacheSupportRequests);
+          showView("chats");
         }
         supportSendBtn.addEventListener("click", function () {
           var text = (supportReplyInput.value || "").trim();
