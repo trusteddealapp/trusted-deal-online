@@ -84,8 +84,8 @@ const AUTO_RELEASE_AFTER_7_DAYS = process.env.AUTO_RELEASE_AFTER_7_DAYS === '1';
 const OWNER_PIN = process.env.OWNER_PIN || '';
 // App version the server expects (v1.4.9). The panel flags any account
 // whose app reports an older versionCode via /api/mydeals.
-const SERVER_APP_VERSION_CODE = 41; /* v1.4.36: matches app versionCode 41 */
-const SERVER_APP_VERSION_NAME = '1.4.36';
+const SERVER_APP_VERSION_CODE = 42; /* v1.4.37: matches app versionCode 42 */
+const SERVER_APP_VERSION_NAME = '1.4.37';
 
 const DEFAULT_SETTINGS = { appName: 'Trusted Deal', appEmail: '', currency: 'Rs.' };
 // Normalises a partial/empty db.json (e.g. the repo's `{}` seed): every missing
@@ -531,6 +531,10 @@ const routes = {
   },
 
   // ---------- v1.4.15: Help & Support (user -> Admin) ----------
+  // v1.4.37 — MANUAL CLOSE (user order 7 Dec ~15:29 PKT, 24h auto-close
+  // REJECTED): a CLOSED request never takes another message from either
+  // side. User send into a closed request is rejected; the app then
+  // re-sends as a fresh topic message, which creates a NEW request.
   'POST /api/supportmessage': (b) => {
     const me = auth(null, b); if (!me) return { ok: false, error: 'Login karein.' }; const bc = blockedCheck(me); if (bc) return bc;
     const text = String(b.text || '').trim(); if (!text) return { ok: false, error: 'Message khali hai.' };
@@ -538,13 +542,16 @@ const routes = {
     if (b.requestId) {
       r = db.supportRequests.find(x => x.id === b.requestId && x.userId === me.id);
       if (!r) return { ok: false, error: 'Request nahi mili.' };
+      if (r.status === 'closed') return { ok: false, error: 'This chat is closed.' };
     } else {
       const topic = String(b.topic || 'General').trim().slice(0, 80) || 'General';
       // Same topic ka khula hua request ho to usi mein message jaye — naya
-      // request sirf tab jab us topic par koi khula request na ho.
-      r = db.supportRequests.find(x => x.userId === me.id && x.topic === topic && x.status !== 'resolved');
+      // request sirf tab jab us topic par koi khula request na ho. A
+      // CLOSED request never takes a message: it is excluded here, so a
+      // send after a close creates a FRESH request (v1.4.37).
+      r = db.supportRequests.find(x => x.userId === me.id && x.topic === topic && x.status !== 'resolved' && x.status !== 'closed');
       if (!r) {
-        r = { id: uid(), userId: me.id, topic, status: 'open', createdAt: now(), updatedAt: now() };
+        r = { id: uid(), userId: me.id, topic, status: 'open', closedAt: null, createdAt: now(), updatedAt: now() };
         db.supportRequests.push(r);
       }
     }
@@ -583,6 +590,7 @@ const routes = {
     if (!ownerOk(b)) return { ok: false, error: 'Owner PIN ghalat hai.' };
     const r = db.supportRequests.find(x => x.id === b.requestId);
     if (!r) return { ok: false, error: 'Request nahi mili.' };
+    if (r.status === 'closed') return { ok: false, error: 'This chat is closed.' };
     const text = String(b.text || '').trim(); if (!text) return { ok: false, error: 'Message khali hai.' };
     const m = { id: uid(), requestId: r.id, senderId: 'admin', text, createdAt: now() };
     db.supportMessages.push(m);
@@ -596,6 +604,18 @@ const routes = {
     if (!r) return { ok: false, error: 'Request nahi mili.' };
     r.status = b.resolved === false ? 'open' : 'resolved';
     r.updatedAt = now(); saveDb();
+    return { ok: true, request: supportRequestPublic(r) };
+  },
+  // v1.4.37 — MANUAL CLOSE BY ADMIN (user order 7 Dec ~15:29 PKT; NO
+  // 24h timer, 24h auto-close REJECTED): one tap, no confirm. The
+  // request and ALL its messages are NEVER deleted — the closed thread
+  // stays readable in the panel forever as proof/record. Idempotent:
+  // closing an already-closed request keeps the first closedAt.
+  'POST /api/adminclosesupport': (b) => {
+    if (!ownerOk(b)) return { ok: false, error: 'Owner PIN ghalat hai.' };
+    const r = db.supportRequests.find(x => x.id === b.requestId);
+    if (!r) return { ok: false, error: 'Request nahi mili.' };
+    if (r.status !== 'closed') { r.status = 'closed'; r.closedAt = now(); r.updatedAt = now(); saveDb(); }
     return { ok: true, request: supportRequestPublic(r) };
   },
 
