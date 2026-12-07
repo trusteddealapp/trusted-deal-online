@@ -84,8 +84,8 @@ const AUTO_RELEASE_AFTER_7_DAYS = process.env.AUTO_RELEASE_AFTER_7_DAYS === '1';
 const OWNER_PIN = process.env.OWNER_PIN || '';
 // App version the server expects (v1.4.9). The panel flags any account
 // whose app reports an older versionCode via /api/mydeals.
-const SERVER_APP_VERSION_CODE = 46; /* v1.4.41: matches app versionCode 46 */
-const SERVER_APP_VERSION_NAME = '1.4.41';
+const SERVER_APP_VERSION_CODE = 47; /* v1.4.42: matches app versionCode 47 */
+const SERVER_APP_VERSION_NAME = '1.4.42';
 
 const DEFAULT_SETTINGS = { appName: 'Trusted Deal', appEmail: '', currency: 'Rs.' };
 // Normalises a partial/empty db.json (e.g. the repo's `{}` seed): every missing
@@ -242,6 +242,10 @@ function adminDeal(d) {
   const buyer = db.users.find(u => u.id === d.buyerId);
   const seller = db.users.find(u => u.id === d.sellerId);
   return { ...d, ...codeInfo(d),
+    /* v1.4.42: the item name the seller typed at Create Deal — always a
+       string ('' for deals created before v1.4.42), max 100 chars, so
+       the app/panel can render it without a null check. */
+    itemName: String(d.itemName || '').slice(0, 100),
     approvalExpiresInMs: (d.status === 'pending-approval' && d.approvalExpiresAt) ? Math.max(0, d.approvalExpiresAt - now()) : null,
     paymentWindowExpiresAt: paymentWindowExpiresAtOf(d),
     paymentExpiresInMs: (d.status === 'negotiating' && d.buyerId) ? Math.max(0, (paymentWindowExpiresAtOf(d) || 0) - now()) : null,
@@ -376,6 +380,10 @@ function dealPublic(d) {
        method filter). payDetails (seller's account numbers) NEVER go to
        the app — only the Admin Panel (adminDeal) sees them. */
     currency: normCurrency(d.currency),
+    /* v1.4.42: the item name the seller typed at Create Deal — always a
+       string ('' for deals created before v1.4.42), max 100 chars, so
+       the app/panel can render it without a null check. */
+    itemName: String(d.itemName || '').slice(0, 100),
     payMethod: normPayMethod(d.payMethod) || null,
     payDetails: undefined,
     disclaimer7Days: '7 din ke baad app zimmedar nahi hoga.',
@@ -691,6 +699,12 @@ const routes = {
       if (!PAYMENT_METHODS.includes(payMethod)) return { ok: false, error: 'Payment method chunein: Easypaisa, JazzCash, Binance USDT ya Bank Transfer.' };
       const currency = b.currency ? normCurrency(b.currency) : methodCurrency(payMethod);
       if (methodCurrency(payMethod) !== currency) return { ok: false, error: payMethod + ' ke saath currency ' + methodCurrency(payMethod) + ' hoti hai.' };
+      /* v1.4.42: the seller MUST write what the deal is for (user order,
+         demo Done 7 Dec 2026 ~23:30 PKT) — the item name shows in
+         Approval, My Deals, Deal Chat and Deals history, so the Admin
+         always knows what the deal is about. */
+      const itemName = String(b.itemName || '').trim().slice(0, 100);
+      if (!itemName) return { ok: false, error: 'Please write the item name — what is this deal for.' };
       const pdErr = validatePayDetails(payMethod, b.payDetails);
       if (pdErr) return { ok: false, error: pdErr };
       if (!price || (currency === 'USD' ? price < 5 : price < 1000)) return { ok: false, error: currency === 'USD' ? 'Minimum deal amount USD 5 hai.' : 'Minimum deal amount Rs. 1,000 hai.' };
@@ -698,6 +712,7 @@ const routes = {
       const durH = Math.min(Math.max(+b.durationHours || 168, 1), 720); // 1h – 30 days
       const d = { id: uid(), chatId: null, listingId: null, buyerId: null, sellerId: me.id,
         channelName: String(b.channelName || '').slice(0, 200), subscribers: 0,
+        itemName: itemName,
         price, fee, total: price + fee, dealDurationHours: durH,
         currency: currency, payMethod: payMethod, payDetails: cleanPayDetails(payMethod, b.payDetails), status: 'negotiating',
         dealCode: newDealCode(), codeCreatedAt: now(), codeExpiresAt: now() + DEAL_CODE_EXPIRY_MS, buyerJoinedAt: null, expiredAt: null,
@@ -710,6 +725,10 @@ const routes = {
     const c = db.chats.find(x => x.id === b.chatId); if (!c) return { ok: false, error: 'Chat nahi mili.' };
     if (c.buyerId !== me.id && c.sellerId !== me.id) return { ok: false, error: 'Ye chat aap ki nahi hai.' };
     const l = db.listings.find(x => x.id === c.listingId);
+    /* v1.4.42: item name required here too — the listing's channel name
+       is the item when the seller did not type one. */
+    const itemName = String(b.itemName || (l ? l.channelName : '') || '').trim().slice(0, 100);
+    if (!itemName) return { ok: false, error: 'Please write the item name — what is this deal for.' };
     if (db.deals.find(d => d.chatId === c.id && ['negotiating', 'pending-approval', 'admin-approved', 'paid-held', 'checking-7-day', 'disputed'].includes(d.status))) return { ok: false, error: 'Is chat ki deal pehle se chal rahi hai.' };
     const price = +b.price || (l ? l.price : 0);
     const payMethod = normPayMethod(b.payMethod);
@@ -723,6 +742,7 @@ const routes = {
     const durH = Math.min(Math.max(+b.durationHours || 168, 1), 720); // 1h – 30 days
     const d = { id: uid(), chatId: c.id, listingId: c.listingId, buyerId: c.buyerId, sellerId: c.sellerId,
       channelName: l ? l.channelName : '', subscribers: l ? l.subscribers : 0,
+      itemName: itemName,
       price, fee, total: price + fee, dealDurationHours: durH,
       currency: currency, payMethod: payMethod, payDetails: cleanPayDetails(payMethod, b.payDetails), status: 'negotiating',
       dealCode: newDealCode(), codeCreatedAt: now(), codeExpiresAt: now() + DEAL_CODE_EXPIRY_MS, buyerJoinedAt: null, expiredAt: null,
@@ -1379,6 +1399,7 @@ const routes = {
         dealStatus: d ? d.status : null,
         price: d ? d.price : null, fee: d ? d.fee : null, total: d ? d.total : null, currency: d ? (d.currency || 'Rs.') : 'Rs.',
         channelName: d ? d.channelName : '',
+        itemName: d ? (d.itemName || '') : '',
         /* v1.4.36 — DISPUTE ACCOUNT DATA (user order 7 Dec ~14:53 PKT):
            the panel's dispute Release needs the SELLER's payout account
            and the dispute Refund needs the BUYER's refund account
