@@ -1469,11 +1469,16 @@
             ["countDeals", "deals"]
           ];
           /* v1.4.36 — countChats is NOT in this map any more (item 4):
-             the server counts.chats counts DEAL chats, but the inbox
-             lists direct threads, so the server number would disagree
-             with the rows. updateMainBadges derives countChats from
-             cacheDirectChats (threads with messages) instead, and no
-             setCounts call can overwrite it afterwards. */
+             the server counts.chats counts DEAL chats, but the Chats
+             box number is the pending-items total, so the server
+             number would disagree. v1.4.41: updateMainBadges derives
+             countChats from chatsUnreadCount() (same total as the
+             badge), and no setCounts call can overwrite it
+             afterwards. v1.4.41 item 4: countUsers is NEVER set from
+             /api/health — health `users` is the TOTAL (incl.
+             unverified). The PIN-unlock flow passes only {deals} from
+             health; countUsers comes ONLY from adminstats /
+             adminproblems counts (verified users). */
           map.forEach(function (pair) {
             var v = src[pair[1]];
             if (typeof v === "number" && isFinite(v)) {
@@ -1510,12 +1515,22 @@
            Profit (5% fee, only on deals where payment was received and
            kept — cancelled / refunded / expired = zero), Completed,
            In progress, Cancelled. */
+        /* v1.4.41 item 3 refined (user order 7 Dec ~22:02 PKT — "Expired
+           wala wahan deal ki jaga me show hona chaheye"): an expired deal
+           is a CHECK expiry when it WAS approved (approvedAt and/or
+           checkEndsAt set — time ended with no Confirm/Dispute, payment
+           held), and a CODE expiry when the buyer never joined (no
+           approval). adminDeal carries approvedAt, checkEndsAt, paidAt,
+           buyerId. */
+        function isCheckExpiredDeal(d) {
+          return !!(d && (d.approvedAt || d.checkEndsAt));
+        }
         function dealOutcomeLine(d) {
           var st = d.status || "";
           if (st === "done") return "Done — payment released to seller" + (d.doneAt ? " (" + new Date(d.doneAt).toLocaleString() + ")" : "");
           if (st === "refunded") return "Cancelled — refunded to buyer";
           if (st === "cancelled") return "Cancelled — no payment";
-          if (st === "expired") return "Expired — code time khatam";
+          if (st === "expired") return isCheckExpiredDeal(d) ? "Expired — deal time khatam, payment hold hai" : "Expired — code time khatam";
           if (st === "buyer-confirmed") return "Buyer confirmed — Admin will release the payment";
           if (st === "cancel-requested") return "Cancel requested — seller is taking the item back, then Admin will refund";
           if (st === "channel-returned") return "Seller ne item wapas le liya — Admin refund karega";
@@ -1876,6 +1891,19 @@
           out.className = "deal-outcome";
           out.textContent = dealOutcomeLine(d);
           card.appendChild(out);
+          /* v1.4.41 item 3 refined (user order 7 Dec ~22:02 PKT): the
+             expiry note lives HERE — the deal's own place — not in Chats.
+             Check-expired (approved, payment held) vs code-expired (buyer
+             never joined). NO Release/Refund buttons for expired deals —
+             that money decision is still undecided. */
+          if (d.status === "expired") {
+            var expNote = document.createElement("p");
+            expNote.className = "detail-note";
+            expNote.textContent = isCheckExpiredDeal(d)
+              ? "Deal ka time khatam — buyer ne na Confirm kiya na Dispute. Payment hold hai, auto-release nahi hui."
+              : "Code time khatam — buyer ne join nahi kiya.";
+            card.appendChild(expNote);
+          }
           body.appendChild(card);
           /* --- the record --- */
           detailSec(body, "Deal record");
@@ -2377,12 +2405,16 @@
            Help & Support box is GONE, so ALL open help requests (ANY
            topic) + ALL reports count toward the Chats badge, with the
            direct-chat unread count. The old deal-topic-only split
-           is deleted. The big Chats number is DERIVED from the same
-           data the inbox renders (direct threads with at least one
-           message — item 4): it is set in updateMainBadges, never
-           from the server counts (setCounts no longer maps
-           countChats), so the number and the inbox rows can never
-           disagree. Disputes and deal chats NEVER feed this badge or
+           is deleted. v1.4.41 — the big Chats number is the SAME
+           total as the badge (chatsUnreadCount()): 0 direct threads
+           + 1 open help request showed "0" with a red "1" badge,
+           which confused the Owner (user order 7 Dec ~21:41 PKT).
+           It is set in updateMainBadges, never from the server
+           counts (setCounts no longer maps countChats), so the box
+           shows 1/2/3 when items are pending and 0 with no badge
+           when nothing is. The inbox rows still list direct threads
+           only (directChatsWithMessages) — only the box number
+           changed. Disputes and deal chats NEVER feed this badge or
            number (guardrail 7 Dec ~14:57 PKT). */
         function directChatsWithMessages() {
           return (cacheDirectChats || []).filter(function (x) { return x && (Number(x.messagesCount) || 0) > 0; });
@@ -2402,7 +2434,7 @@
              ALL reports. */
           setBoxBadge("badgeChats", chatsUnreadCount());
           var cc = document.getElementById("countChats");
-          if (cc) cc.textContent = String(directChatsWithMessages().length);
+          if (cc) cc.textContent = String(chatsUnreadCount());
           var dispN = (cacheDisputes || []).length;
           setBoxBadge("badgeDisputes", dispN);
           var cd = document.getElementById("countDisputes");
@@ -3819,7 +3851,15 @@
            auto-release) still waits for his expiry decision — only the
            red display was removed. */
         function setProblems(problems, down) {
-          cacheProblems = Array.isArray(problems) ? problems : [];
+          /* v1.4.41 item 2 (user order 7 Dec ~21:53 PKT — "update ka msg
+             hatam karo") + item 3 (user order 7 Dec ~22:00 PKT — "expired
+             wala msg bhi hatam karo"): version-mismatch AND check-expired
+             rows are filtered out HERE, so already-stored ones never render
+             in the inbox AND never count toward the Chats badge (reportsN
+             in chatsUnreadCount reads cacheProblems). All other kinds
+             (approval-expired, sender-mismatch, approval-expiring,
+             dispute-open) pass through exactly as-is. */
+          cacheProblems = Array.isArray(problems) ? problems.filter(function (p) { return p && p.kind !== 'version-mismatch' && p.kind !== 'check-expired'; }) : [];
           problemsDown = !!down;
           /* v1.4.36 — reports render in the Chats inbox (merged list),
              never a separate Reports screen any more. Re-render the
@@ -4038,7 +4078,15 @@
             })
             .then(function (data) {
               healthData = data;
-              setCounts(data);
+              /* v1.4.41 item 4 (user order 7 Dec ~22:01 PKT): the health
+                 payload's `users` is the TOTAL user count (4, incl.
+                 unverified) — it must NEVER set the Verified Users box,
+                 or the box flickers 4 -> 2 on every refresh. Only the
+                 PIN'd admin sources (adminstats / adminproblems counts,
+                 verified users = 2) set countUsers. Health still sets
+                 the Deals count (its deals total equals db.deals.length
+                 everywhere). */
+              if (data) setCounts({ deals: data.deals });
               dashboard.classList.add("show");
               // Health answered: now ask for the admin data with the PIN.
               return Promise.all([
