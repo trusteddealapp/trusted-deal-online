@@ -467,7 +467,7 @@
       .chat-msg.m-system { background: transparent; border: 1px dashed var(--line); color: var(--muted); font-size: 0.88rem; max-width: 100%; text-align: center; }
       .chat-msg .m-att { display: block; margin-top: 6px; font-size: 0.86rem; font-weight: 700; }
       .chat-input-row { display: flex; gap: 10px; margin-top: 12px; }
-      .chat-input-row input {
+      .chat-input-row input, .chat-input-row textarea {
         flex: 1;
         font-size: 1rem;
         padding: 10px 14px;
@@ -476,8 +476,11 @@
         background: var(--purple-faint);
         color: var(--ink);
         outline: none;
+        font-family: inherit;
+        line-height: 1.4;
+        resize: vertical;
       }
-      .chat-input-row input:focus { border-color: var(--purple); background: var(--card); }
+      .chat-input-row input:focus, .chat-input-row textarea:focus { border-color: var(--purple); background: var(--card); }
       .btn-send { width: auto; margin-top: 0; padding: 10px 20px; }
 
       /* Full-screen direct chat — approved design: NO call button anywhere */
@@ -885,6 +888,16 @@
       .refund-opt small { display: block; font-size: .88rem; color: var(--muted); margin-top: 6px; line-height: 1.5; }
       .btn-confirm-payment { width: 100%; background: linear-gradient(135deg, #10b981, #059669); color: #fff; border: 0; border-radius: 999px; font-weight: 800; font-size: 1.1rem; padding: 15px 16px; cursor: pointer; margin-top: 14px; box-shadow: 0 8px 18px rgba(5, 150, 105, .35); }
       .btn-confirm-payment:disabled { opacity: 0.55; cursor: wait; }
+      /* v1.4.34 — Wrong Account (10% fine) + Message Buyer in the refund
+         card (user order 7 Dec ~12:33 PKT, demos
+         admin-refund-screenshot-v1434.png + admin-message-buyer-v1434.png). */
+      .refund-action-row { display: flex; gap: 10px; margin-top: 14px; }
+      .refund-action-row button { flex: 1; border: 0; border-radius: 999px; font-weight: 800; font-size: 0.98rem; padding: 12px 10px; cursor: pointer; }
+      .btn-wrong-account { background: linear-gradient(135deg, #f59e0b, #d97706); color: #fff; box-shadow: 0 8px 18px rgba(217, 119, 6, .35); }
+      .btn-message-buyer { background: linear-gradient(135deg, #7c3aed, #5b21b6); color: #fff; box-shadow: 0 8px 18px rgba(124, 58, 237, .35); }
+      .refund-action-row button:disabled { opacity: 0.55; cursor: wait; }
+      .refund-shot-hint { color: var(--muted); font-size: 0.88rem; margin-top: 6px; line-height: 1.5; }
+      .refund-shot-none { color: var(--muted); font-size: 0.93rem; margin: 12px 0 0; }
       .refund-confirm-note { margin: 12px 4px 0; font-size: .92rem; color: var(--muted); text-align: center; line-height: 1.55; }
       /* Cancel checklist — 4 steps, tick or hollow circle. */
       .checklist { margin: 12px 0 0; }
@@ -1118,7 +1131,7 @@
             <div class="section">
               <div id="directMessages" class="chat-messages"></div>
               <div class="chat-input-row">
-                <input id="directReplyInput" type="text" placeholder="Type a reply to the user…" autocomplete="off" />
+                <textarea id="directReplyInput" rows="3" placeholder="Type a reply to the user…" autocomplete="off"></textarea>
                 <button class="btn-open btn-send" id="directSendBtn" type="button">Send</button>
               </div>
               <div class="deal-result" id="directChatResult" aria-live="polite"></div>
@@ -2259,6 +2272,36 @@
             acctBox.appendChild(acctNone);
           }
           card.appendChild(acctBox);
+          /* v1.4.34 — Payment screenshot in the REFUND card (user order
+             7 Dec ~12:33 PKT, demo admin-refund-screenshot-v1434.png):
+             the buyer's ORIGINAL payment screenshot (already stored
+             server-side as d.paymentProof.dataUrl at /api/reportpayment)
+             is shown here next to the refund account, so the admin
+             compares the name + number before refunding. Same rendering
+             as the pending-approval card (.approval-shot). Shown in BOTH
+             cancel states (waiting for the item back, and returned). */
+          if (d.paymentProof && d.paymentProof.dataUrl) {
+            var rShot = document.createElement("div");
+            rShot.className = "approval-shot";
+            var rShotTitle = document.createElement("b");
+            rShotTitle.textContent = "Payment Screenshot — first payment";
+            rShot.appendChild(rShotTitle);
+            var rImg = document.createElement("img");
+            rImg.src = d.paymentProof.dataUrl;
+            rImg.alt = "Payment screenshot — " + (d.paymentProof.name || "");
+            rShot.appendChild(rImg);
+            if (d.paymentProof.name) { var rSn = document.createElement("div"); rSn.className = "shot-name"; rSn.textContent = d.paymentProof.name; rShot.appendChild(rSn); }
+            var rHint = document.createElement("div");
+            rHint.className = "refund-shot-hint";
+            rHint.textContent = "Compare the name + number with the refund account above.";
+            rShot.appendChild(rHint);
+            card.appendChild(rShot);
+          } else {
+            var rShotNone = document.createElement("p");
+            rShotNone.className = "refund-shot-none";
+            rShotNone.textContent = (d.paymentProof && d.paymentProof.name) ? "Payment Screenshot — first payment: " + d.paymentProof.name + " (image nahi mili)" : "No payment screenshot saved for this deal.";
+            card.appendChild(rShotNone);
+          }
           var result = document.createElement("div");
           result.className = "deal-result";
           result.setAttribute("aria-live", "polite");
@@ -2278,16 +2321,19 @@
             optTitle.className = "refund-opt-title";
             optTitle.textContent = "Refund — buyer ko poora paisa wapas:";
             card.appendChild(optTitle);
-            var fullAmt = d.total || 0, amt = d.price || 0, feeAmt = d.fee || 0;
+            /* v1.4.34 — WRONG ACCOUNT: the Full Refund box shows the
+               REDUCED amount (total × 0.9) once the deal is marked
+               wrongAccount; otherwise the full total, as before. */
+            var fullAmt = (d.wrongAccount && d.refundAmount) ? d.refundAmount : (d.total || 0), amt = d.price || 0, feeAmt = d.fee || 0;
             var fullBox = document.createElement("div");
             fullBox.className = "refund-opt refund-opt-full";
             var fullB = document.createElement("b");
-            fullB.textContent = "Full Refund";
+            fullB.textContent = d.wrongAccount ? "Refund — 10% fine" : "Full Refund";
             var fullAmtEl = document.createElement("span");
             fullAmtEl.className = "ro-amt";
             fullAmtEl.textContent = fmtAmt(fullAmt, curOf(d)) + " back to the buyer";
             var fullSm = document.createElement("small");
-            fullSm.textContent = "Amount " + fmtAmt(amt, curOf(d)) + " + Fee " + fmtAmt(feeAmt, curOf(d)) + " — jitna payment buyer ne bheja tha, utna hi wapas.";
+            fullSm.textContent = d.wrongAccount ? "10% fine — galat refund account: " + fmtAmt(amt, curOf(d)) + " + Fee " + fmtAmt(feeAmt, curOf(d)) + " ka 90% = " + fmtAmt(fullAmt, curOf(d)) + "." : "Amount " + fmtAmt(amt, curOf(d)) + " + Fee " + fmtAmt(feeAmt, curOf(d)) + " — jitna payment buyer ne bheja tha, utna hi wapas.";
             fullBox.appendChild(fullB); fullBox.appendChild(fullAmtEl); fullBox.appendChild(fullSm);
             card.appendChild(fullBox);
             var btn = document.createElement("button");
@@ -2317,6 +2363,61 @@
             confirmNote.className = "refund-confirm-note";
             confirmNote.textContent = "Sirf tab dabayein jab aapne refund bhej diya ho — is se deal \"Cancelled — refunded\" ho jayegi aur buyer ko notification milega.";
             card.appendChild(confirmNote);
+            /* v1.4.34 — Wrong Account — 10% Fine + Message Buyer (demos
+               admin-refund-screenshot-v1434.png + admin-message-buyer-
+               v1434.png). Wrong Account calls /api/adminwrongaccount
+               (Owner PIN, like other admin actions): marks the deal,
+               cuts the refund by 10%, posts a system note to the buyer,
+               and the deal STAYS in Approval until the correct account
+               arrives and the admin refunds + confirms. TRC20 EXCEPTION:
+               Binance USDT — ANY TRC20 address is fine — so the fine
+               button is NOT offered for a Binance refund. Message Buyer
+               opens the direct chat with the buyer, the demo's message
+               PRE-FILLED in the (now multi-line) input. */
+            var actionRow = document.createElement("div");
+            actionRow.className = "refund-action-row";
+            var isBinance = d.refundAccount && d.refundAccount.method === "Binance USDT";
+            if (!d.wrongAccount && !isBinance) {
+              var wrongBtn = document.createElement("button");
+              wrongBtn.type = "button";
+              wrongBtn.className = "btn-wrong-account";
+              wrongBtn.textContent = "Wrong Account — 10% Fine";
+              wrongBtn.addEventListener("click", function () {
+                var full = (d.cancel && d.cancel.refund) || d.total || 0;
+                if (!window.confirm("Account payment screenshot se match nahi kar raha? 10% fine lagega — refund " + fmtAmt(full, curOf(d)) + " se " + fmtAmt(Math.round(full * 0.9), curOf(d)) + " ho jayega. Continue?")) return;
+                wrongBtn.disabled = true;
+                postJson("/api/adminwrongaccount", { ownerPin: ownerPin, dealId: dealIdOf(d) }).then(function (r) {
+                  wrongBtn.disabled = false;
+                  if (r.ok && r.data && r.data.ok) {
+                    result.className = "deal-result show ok";
+                    result.textContent = "10% fine laga — refund ab " + fmtAmt(r.data.refundAmount, curOf(d)) + " hai. Buyer ko sahi account bhejne ka message bhejein.";
+                    refreshLists();
+                  } else {
+                    result.className = "deal-result show err";
+                    result.textContent = (r.data && (r.data.error || r.data.message)) || "Fine nahi laga — dobara try karein.";
+                  }
+                }).catch(function () {
+                  wrongBtn.disabled = false;
+                  result.className = "deal-result show err";
+                  result.textContent = "Server nahi mil raha — dobara try karein.";
+                });
+              });
+              actionRow.appendChild(wrongBtn);
+            }
+            var msgBtn = document.createElement("button");
+            msgBtn.type = "button";
+            msgBtn.className = "btn-message-buyer";
+            msgBtn.textContent = "Message Buyer";
+            msgBtn.addEventListener("click", function () {
+              if (!d.buyerId) {
+                result.className = "deal-result show err";
+                result.textContent = "Buyer ka chat nahi khul raha — buyerId nahi mila.";
+                return;
+              }
+              openDirectChat(d.buyerId, "Your refund account does not match your payment screenshot. Please send your correct account. A 10% fine will be deducted from your refund.");
+            });
+            actionRow.appendChild(msgBtn);
+            card.appendChild(actionRow);
           } else {
             var wait = document.createElement("p");
             wait.className = "section-note";
@@ -2961,7 +3062,13 @@
           directMessages.scrollTop = directMessages.scrollHeight;
         }
 
-        function openDirectChat(userId) {
+        /* v1.4.34 — Message Buyer prefill (demo admin-message-buyer-
+           v1434.png): openDirectChat takes an optional prefill — the
+           suggested message is put in the input (editable) before
+           sending. Only set when prefill is truthy, so the post-send
+           refresh (which calls openDirectChat without prefill) never
+           wipes the input. */
+        function openDirectChat(userId, prefill) {
           if (!ownerPin) { clearMessages(); show(errorMsg, "Please enter the Owner PIN first."); return; }
           openDirectUserId = userId;
           var u = cacheUsers.find(function (x) { return x.id === userId; });
@@ -2971,6 +3078,7 @@
           var c = !u && cacheDirectChats.find(function (x) { return x.userId === userId; });
           directChatTitle.textContent = (u ? u.fullName : (c ? c.fullName : userId));
           directChatResult.className = "deal-result"; directChatResult.textContent = "";
+          if (prefill) directReplyInput.value = prefill;
           showView("direct-chat");
           postJson("/api/admindirectmessages", { ownerPin: ownerPin, userId: userId }).then(function (r) {
             if (!r.ok || !r.data || !r.data.ok) {
@@ -2987,7 +3095,10 @@
           });
         }
 
-        directReplyInput.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); directSendBtn.click(); } });
+        /* v1.4.34 — the reply input is a TEXTAREA now (multi-line, so a
+           pre-filled message is fully visible): Enter = new line,
+           Ctrl/Cmd+Enter = Send. */
+        directReplyInput.addEventListener("keydown", function (e) { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); directSendBtn.click(); } });
 
         directSendBtn.addEventListener("click", function () {
           var text = directReplyInput.value.trim();
