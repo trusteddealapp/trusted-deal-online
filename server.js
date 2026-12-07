@@ -84,8 +84,8 @@ const AUTO_RELEASE_AFTER_7_DAYS = process.env.AUTO_RELEASE_AFTER_7_DAYS === '1';
 const OWNER_PIN = process.env.OWNER_PIN || '';
 // App version the server expects (v1.4.9). The panel flags any account
 // whose app reports an older versionCode via /api/mydeals.
-const SERVER_APP_VERSION_CODE = 37; /* v1.4.32: matches app versionCode 37 */
-const SERVER_APP_VERSION_NAME = '1.4.32';
+const SERVER_APP_VERSION_CODE = 38; /* v1.4.33: matches app versionCode 38 */
+const SERVER_APP_VERSION_NAME = '1.4.33';
 
 const DEFAULT_SETTINGS = { appName: 'Trusted Deal', appEmail: '', currency: 'Rs.' };
 // Normalises a partial/empty db.json (e.g. the repo's `{}` seed): every missing
@@ -971,28 +971,46 @@ const routes = {
     saveDb();
     return { ok: true, deal: dealPublic(d) };
   },
-  // v1.4.32 — BUYER REFUND ACCOUNT (user order 7 Dec 2026 ~03:18 PKT,
-  // LOCKED RULE): after the buyer cancels, he sends the account number
-  // — the SAME account he paid from — on the Refund Account form that
-  // opens right after Cancel. Wrong account = 10% fine on the refund.
-  // TRC20 EXCEPTION: Binance USDT — ANY TRC20 address is fine, no fine
-  // even if different — but the TRC20 option must still be offered.
-  // The account lands in the Admin Panel Approval detail (refund card),
+  // v1.4.33 — BUYER REFUND ACCOUNT (user order 7 Dec 2026 ~12:21 PKT,
+  // LOCKED RULE + REFUND GATE): after the buyer cancels, he sends the
+  // account number — the SAME account he paid from — on the Refund
+  // Account form. Wrong account = 10% fine on the refund. TRC20
+  // EXCEPTION: Binance USDT — ANY TRC20 address is fine, no fine even
+  // if different — but the TRC20 option must still be offered. The
+  // account lands in the Admin Panel Approval detail (refund card),
   // next to the Refund button — the admin is notified there (the deal
   // is already counted in counts.approvals as cancel-requested /
-  // channel-returned). Only the buyer, only on a cancelled-after-
-  // approval deal; name + number are BOTH required (red * in the form).
+  // channel-returned). GATE: only the buyer, only AFTER the seller
+  // confirmed taking the item back ('channel-returned') — the app hides
+  // the button until then, and this endpoint rejects anything earlier.
+  // Per-method validation (user order 7 Dec ~12:22 PKT): Easypaisa /
+  // JazzCash need name + number; Bank Transfer needs ALL FOUR (bank
+  // name + holder name + IBAN + account number); Binance USDT needs the
+  // TRC20 address, holder name optional. Stored shape extends the
+  // v1.4.32 {method, holderName, accountNumber} with bankName / iban /
+  // trc20 where they apply.
   'POST /api/refundaccount': (b) => {
     const me = auth(null, b); if (!me) return { ok: false, error: 'Login karein.' }; const bc = blockedCheck(me); if (bc) return bc;
     const d = getDeal(b.dealId); if (!d) return { ok: false, error: 'Deal nahi mili.' };
     if (d.buyerId !== me.id) return { ok: false, error: 'Sirf buyer refund account bhej sakta hai.' };
-    if (!['cancel-requested', 'channel-returned'].includes(d.status)) return { ok: false, error: 'Is stage par refund account nahi bheja ja sakta.' };
+    if (d.status !== 'channel-returned') return { ok: false, error: 'The seller has not taken the item back yet — you can send your refund account after the seller confirms.' };
     const method = String(b.method || '').trim();
-    if (!['Easypaisa', 'JazzCash', 'Bank Transfer', 'Binance USDT'].includes(method)) return { ok: false, error: 'Payment method chunein.' };
+    if (!['Easypaisa', 'JazzCash', 'Bank Transfer', 'Binance USDT'].includes(method)) return { ok: false, error: 'Please choose a payment method.' };
     const holderName = String(b.holderName || '').trim();
     const accountNumber = String(b.accountNumber || '').trim();
-    if (!holderName || !accountNumber) return { ok: false, error: 'Account Holder Name aur Account Number dono zaroori hain.' };
-    d.refundAccount = { method, holderName, accountNumber, at: now() };
+    if (method === 'Bank Transfer') {
+      const bankName = String(b.bankName || '').trim();
+      const iban = String(b.iban || '').trim();
+      if (!bankName || !holderName || !iban || !accountNumber) return { ok: false, error: 'Please fill in all four Bank fields — Bank Name, Account Holder Name, IBAN and Account Number are required.' };
+      d.refundAccount = { method, holderName, accountNumber, bankName, iban, at: now() };
+    } else if (method === 'Binance USDT') {
+      const trc20 = String(b.trc20 || accountNumber || '').trim();
+      if (!trc20) return { ok: false, error: 'Please enter your TRC20 address.' };
+      d.refundAccount = { method, holderName, accountNumber: trc20, trc20, at: now() };
+    } else {
+      if (!holderName || !accountNumber) return { ok: false, error: 'Please enter the account holder name and account number.' };
+      d.refundAccount = { method, holderName, accountNumber, at: now() };
+    }
     saveDb();
     if (d.chatId) db.messages.push({ id: uid(), chatId: d.chatId, senderId: 'system', text: 'Buyer ne refund account bhej diya (' + method + '). Admin refund karega.', type: 'system', createdAt: now() });
     dealThreadMessage(d, 'system', 'Buyer ne refund account bhej diya (' + method + ').', 'system');
