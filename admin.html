@@ -503,6 +503,11 @@
       #view-dispute-chat.show .chat-input-row, #view-direct-chat.show .chat-input-row, #view-seller-chat.show .chat-input-row { flex: 0 0 auto; margin-top: 0; padding: 12px 16px calc(12px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid var(--line); background: var(--card); }
       #view-dispute-chat.show .deal-result, #view-direct-chat.show .deal-result, #view-seller-chat.show .deal-result { flex: 0 0 auto; margin: 0 16px 12px; }
       #supportThreadBox .chat-input-row { position: sticky; bottom: 0; background: var(--card); padding: 10px 0; border-top: 1px solid var(--line); }
+      /* v1.4.37 — MANUAL CLOSE (user order 7 Dec ~15:29 PKT): red Close
+         Chat button in the support-thread header; NO 24h timer. The
+         closed thread stays in the panel forever as proof/record. */
+      #supportCloseBtn { background: #d32f2f; color: #fff; border: 0; border-radius: 10px; font-weight: 800; font-size: .95rem; padding: 9px 16px; cursor: pointer; margin-left: auto; }
+      .deal-status.closed { background: #eee; color: #666; }
 
       /* Full-screen direct chat — approved design: NO call button anywhere */
       .direct-full {
@@ -1219,14 +1224,15 @@
             <div class="inner-head"><button type="button" class="back-btn" data-back="chats" aria-label="Back to Chats">←</button><h2>Support chat</h2></div>
             <div class="section">
               <div id="supportThreadBox">
-                <div class="chat-head"><span id="supportThreadTitle">Support chat</span><span class="deal-status" id="supportThreadStatus"></span></div>
+                <div class="chat-head"><span id="supportThreadTitle">Support chat</span><span class="deal-status" id="supportThreadStatus"></span><button id="supportCloseBtn" type="button">✕ Close Chat</button></div>
                 <div id="supportMessages" class="chat-messages"></div>
-                <div class="chat-input-row">
+                <div class="chat-input-row" id="supportComposerRow">
                   <input id="supportReplyInput" type="text" placeholder="Reply to user…" autocomplete="off" />
                   <button class="btn-open btn-send" id="supportSendBtn" type="button">Send</button>
                 </div>
                 <div class="deal-actions">
                   <button class="btn-open" id="supportResolveBtn" type="button">Mark Resolved</button>
+                  <button class="btn-open" id="supportNewChatBtn" type="button" style="display:none;">Start New Chat</button>
                   <button class="btn-open" id="supportBackBtn" type="button">← Back to Chats</button>
                 </div>
                 <div class="deal-result" id="supportThreadResult" aria-live="polite"></div>
@@ -3085,7 +3091,7 @@
             title.textContent = nm + " — " + (x.topic || "Support");
             var sub = document.createElement("div");
             sub.className = "c-sub";
-            var st = x.status === "resolved" ? "Resolved" : (x.status === "replied" ? "Replied" : "Open");
+            var st = x.status === "closed" ? "Closed" : (x.status === "resolved" ? "Resolved" : (x.status === "replied" ? "Replied" : "Open"));
             sub.textContent = st + " • " + supportTimeAgo(x.updatedAt || x.createdAt) +
               (x.lastMessage && x.lastMessage.text ? "  •  Last: " + x.lastMessage.text : "");
             body.appendChild(title); body.appendChild(sub);
@@ -3096,6 +3102,14 @@
               openPill.className = "deal-status";
               openPill.textContent = "Open";
               right.appendChild(openPill);
+            }
+            /* v1.4.37 — closed threads stay visible in the inbox with a
+               Closed pill and remain openable/readable (proof/record). */
+            if (x.status === "closed") {
+              var closedPill = document.createElement("span");
+              closedPill.className = "deal-status closed";
+              closedPill.textContent = "Closed";
+              right.appendChild(closedPill);
             }
             var chev = document.createElement("span");
             chev.className = "row-chev";
@@ -3829,9 +3843,13 @@
         var supportReplyInput = document.getElementById("supportReplyInput");
         var supportSendBtn = document.getElementById("supportSendBtn");
         var supportResolveBtn = document.getElementById("supportResolveBtn");
+        var supportCloseBtn = document.getElementById("supportCloseBtn");
+        var supportNewChatBtn = document.getElementById("supportNewChatBtn");
+        var supportComposerRow = document.getElementById("supportComposerRow");
         var supportBackBtn = document.getElementById("supportBackBtn");
         var supportThreadResult = document.getElementById("supportThreadResult");
         var openSupportRequestId = null;
+        var openSupportUserId = null;
         var cacheSupportRequests = [];
 
         function supportTimeAgo(ts) {
@@ -3890,9 +3908,19 @@
             }
             var req = r.data.request || {};
             var nm = (req.user && (req.user.fullName || req.user.email)) || "User";
+            openSupportUserId = (req.user && req.user.id) || null;
             supportThreadTitle.textContent = nm + " — " + (req.topic || "Support");
-            supportThreadStatus.textContent = req.status === "resolved" ? "Resolved" : (req.status === "replied" ? "Replied" : "Open");
+            /* v1.4.37 — MANUAL CLOSE: a closed thread is read-only — the
+               composer, Resolve and Close go away, Start New Chat
+               appears, and the full thread stays visible as proof/record. */
+            var isClosed = req.status === "closed";
+            supportThreadStatus.textContent = isClosed ? "Closed" : (req.status === "resolved" ? "Resolved" : (req.status === "replied" ? "Replied" : "Open"));
+            supportThreadStatus.className = "deal-status" + (isClosed ? " closed" : "");
             supportResolveBtn.textContent = req.status === "resolved" ? "Reopen Request" : "Mark Resolved";
+            supportComposerRow.style.display = isClosed ? "none" : "";
+            supportResolveBtn.style.display = isClosed ? "none" : "";
+            supportCloseBtn.style.display = isClosed ? "none" : "";
+            supportNewChatBtn.style.display = isClosed ? "" : "none";
             renderSupportMessages(r.data.messages || []);
           }).catch(function () {
             supportThreadResult.className = "deal-result show err";
@@ -3902,6 +3930,7 @@
         function closeSupportThread() {
           supportThreadBox.style.display = "none";
           openSupportRequestId = null;
+          openSupportUserId = null;
           showView("chats");
         }
         supportSendBtn.addEventListener("click", function () {
@@ -3946,6 +3975,37 @@
             supportThreadResult.className = "deal-result show err";
             supportThreadResult.textContent = REACH_ERROR;
           });
+        });
+        /* v1.4.37 — MANUAL CLOSE (one tap, no confirm): the closed
+           request and ALL its messages stay in the panel forever as
+           proof/record; the user just cannot message in that thread
+           any more. Start New Chat opens a fresh direct chat. */
+        supportCloseBtn.addEventListener("click", function () {
+          if (!openSupportRequestId) return;
+          supportCloseBtn.disabled = true;
+          postJson("/api/adminclosesupport", { ownerPin: ownerPin, requestId: openSupportRequestId }).then(function (r) {
+            supportCloseBtn.disabled = false;
+            if (!r.ok || !r.data || !r.data.ok) {
+              var m = r.data && (r.data.error || r.data.message);
+              supportThreadResult.className = "deal-result show err";
+              supportThreadResult.textContent = m ? String(m) : REACH_ERROR;
+              return;
+            }
+            supportThreadResult.className = "deal-result show ok";
+            supportThreadResult.textContent = "Chat closed. The full thread stays here as record.";
+            loadSupport();
+            openSupportThread(openSupportRequestId);
+          }).catch(function () {
+            supportCloseBtn.disabled = false;
+            supportThreadResult.className = "deal-result show err";
+            supportThreadResult.textContent = REACH_ERROR;
+          });
+        });
+        supportNewChatBtn.addEventListener("click", function () {
+          if (!openSupportUserId) return;
+          var uid = openSupportUserId;
+          closeSupportThread();
+          openDirectChat(uid);
         });
         supportBackBtn.addEventListener("click", closeSupportThread);
 
