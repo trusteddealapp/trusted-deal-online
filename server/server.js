@@ -84,8 +84,8 @@ const AUTO_RELEASE_AFTER_7_DAYS = process.env.AUTO_RELEASE_AFTER_7_DAYS === '1';
 const OWNER_PIN = process.env.OWNER_PIN || '';
 // App version the server expects (v1.4.9). The panel flags any account
 // whose app reports an older versionCode via /api/mydeals.
-const SERVER_APP_VERSION_CODE = 40; /* v1.4.35: matches app versionCode 40 */
-const SERVER_APP_VERSION_NAME = '1.4.35';
+const SERVER_APP_VERSION_CODE = 41; /* v1.4.36: matches app versionCode 41 */
+const SERVER_APP_VERSION_NAME = '1.4.36';
 
 const DEFAULT_SETTINGS = { appName: 'Trusted Deal', appEmail: '', currency: 'Rs.' };
 // Normalises a partial/empty db.json (e.g. the repo's `{}` seed): every missing
@@ -1351,6 +1351,28 @@ const routes = {
         dealStatus: d ? d.status : null,
         price: d ? d.price : null, fee: d ? d.fee : null, total: d ? d.total : null, currency: d ? (d.currency || 'Rs.') : 'Rs.',
         channelName: d ? d.channelName : '',
+        /* v1.4.36 — DISPUTE ACCOUNT DATA (user order 7 Dec ~14:53 PKT):
+           the panel's dispute Release needs the SELLER's payout account
+           and the dispute Refund needs the BUYER's refund account
+           (falling back to the payment-from account). Stored shapes:
+           payDetails — at Create Deal via cleanPayDetails:
+             Easypaisa/JazzCash {holderName, accountNumber};
+             Bank Transfer {holderName, bankName, iban, accountNumber};
+             Binance USDT {holderName, usdtAddress}.
+           refundAccount — by /api/refundaccount (buyer only, status
+             MUST be channel-returned — so on a genuinely disputed deal
+             it is null and the panel MUST use paymentSender):
+             Easypaisa/JazzCash {method, holderName, accountNumber, at};
+             Bank Transfer {method, holderName, accountNumber, bankName, iban, at};
+             Binance USDT {method, holderName, accountNumber (= trc20), trc20, at}.
+           paymentSender — at payment report:
+             {name, account, mobile} (account = senderAccount).
+           paymentMethod — the reported method string (e.g. 'Easypaisa')
+           or 'manual' if never reported. */
+        payDetails: d ? (d.payDetails || null) : null,
+        refundAccount: d ? (d.refundAccount || null) : null,
+        paymentSender: d ? (d.paymentSender || null) : null,
+        paymentMethod: d ? (d.paymentMethod || null) : null,
         disputeReason: d ? d.disputeReason : null,
         buyerId: c.buyerId, sellerId: c.sellerId,
         buyer: buyer ? { fullName: buyer.fullName, email: buyer.email } : null,
@@ -1478,7 +1500,15 @@ const routes = {
   // ---------- admin panel (link only, OWNER_PIN, no user token) ----------
   'POST /api/adminstats': (b) => {
     if (!ownerOk(b)) return { ok: false, error: 'Owner PIN ghalat hai.' };
-    return { ok: true, users: verifiedUsers().length, totalUsers: db.users.length, listings: db.listings.length, chats: db.chats.length, deals: db.deals.length };
+    /* v1.4.36 — CHATS BOX = DIRECT THREADS ONLY (user order 7 Dec ~14:53
+       PKT): the Chats box number used to be db.chats.length (deal +
+       dispute chats), so it said 1 for TD-508534's deal chat while the
+       inbox lists direct admin<->user threads. Now it counts distinct
+       users with at least one direct message. Guardrail (user 7 Dec
+       ~14:57 PKT): DISPUTES ARE SEPARATE (Disputes box only) and deal
+       chats stay in the deal chat — neither ever counts toward Chats.
+       /api/health's `chats` is UNCHANGED (monitoring). */
+    return { ok: true, users: verifiedUsers().length, totalUsers: db.users.length, listings: db.listings.length, chats: new Set(db.directMessages.map(m => m.userId)).size, deals: db.deals.length };
   },
   'POST /api/adminlist': (b) => {
     if (!ownerOk(b)) return { ok: false, error: 'Owner PIN ghalat hai.' };
