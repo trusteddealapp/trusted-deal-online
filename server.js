@@ -84,8 +84,8 @@ const AUTO_RELEASE_AFTER_7_DAYS = process.env.AUTO_RELEASE_AFTER_7_DAYS === '1';
 const OWNER_PIN = process.env.OWNER_PIN || '';
 // App version the server expects (v1.4.9). The panel flags any account
 // whose app reports an older versionCode via /api/mydeals.
-const SERVER_APP_VERSION_CODE = 42; /* v1.4.37: matches app versionCode 42 */
-const SERVER_APP_VERSION_NAME = '1.4.37';
+const SERVER_APP_VERSION_CODE = 43; /* v1.4.38: matches app versionCode 43 */
+const SERVER_APP_VERSION_NAME = '1.4.38';
 
 const DEFAULT_SETTINGS = { appName: 'Trusted Deal', appEmail: '', currency: 'Rs.' };
 // Normalises a partial/empty db.json (e.g. the repo's `{}` seed): every missing
