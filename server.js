@@ -84,8 +84,8 @@ const AUTO_RELEASE_AFTER_7_DAYS = process.env.AUTO_RELEASE_AFTER_7_DAYS === '1';
 const OWNER_PIN = process.env.OWNER_PIN || '';
 // App version the server expects (v1.4.9). The panel flags any account
 // whose app reports an older versionCode via /api/mydeals.
-const SERVER_APP_VERSION_CODE = 45; /* v1.4.40: matches app versionCode 45 */
-const SERVER_APP_VERSION_NAME = '1.4.40';
+const SERVER_APP_VERSION_CODE = 46; /* v1.4.41: matches app versionCode 46 */
+const SERVER_APP_VERSION_NAME = '1.4.41';
 
 const DEFAULT_SETTINGS = { appName: 'Trusted Deal', appEmail: '', currency: 'Rs.' };
 // Normalises a partial/empty db.json (e.g. the repo's `{}` seed): every missing
@@ -350,7 +350,10 @@ function expireCheckTimer(d) {
   if (!d || d.status !== 'admin-approved' || !d.checkEndsAt) return false;
   if (now() < d.checkEndsAt) return false;
   d.status = 'expired'; d.expiredAt = now(); d.paymentHeld = false; saveDb();
-  recordIssue('check-expired', 'Deal ' + (d.dealCode || d.id) + ': deal ka time khatam ho gaya — buyer ne na Confirm kiya na Dispute. Payment hold hai, auto-release nahi hui.', d.dealCode || null, 'server');
+  // v1.4.41 item 3 (user order 7 Dec ~22:00 PKT — "expired wala msg bhi
+  // hatam karo"): NO check-expired issue is recorded any more. The deal
+  // still expires, the system message still goes to the deal chat, and
+  // the deal still shows as Expired (red) in Deals history.
   if (d.chatId) db.messages.push({ id: uid(), chatId: d.chatId, senderId: 'system', text: 'Deal ka time khatam ho gaya — buyer ne Confirm ya Dispute nahi kiya. Deal expire ho gayi.', type: 'system', createdAt: now() });
   saveDb(); return true;
 }
@@ -737,7 +740,10 @@ const routes = {
   'GET /api/mydeals': (b) => {
     const me = auth(null, b); if (!me) return { ok: false, error: 'Login karein.' }; const bc = blockedCheck(me); if (bc) return bc;
     const vc = +(b.versionCode || 0);
-    if (vc && vc < SERVER_APP_VERSION_CODE) recordIssue('version-mismatch', (me.fullName || me.email) + ' ka app purana hai (versionCode ' + vc + ') — server v' + SERVER_APP_VERSION_NAME + ' (code ' + SERVER_APP_VERSION_CODE + ') hai. Update zaroori hai.', null, 'app');
+    // v1.4.41 item 2 (user order 7 Dec ~21:53 PKT — "update ka msg hatam
+    // karo"): NO version-mismatch issue is recorded any more, for ANY old
+    // versionCode. Old apps keep working; the update banner (R7/R8) is
+    // separate and stays. (vc is kept parsed; nothing else uses it here.)
     const mine = db.deals.filter(d => d.buyerId === me.id || d.sellerId === me.id);
     mine.forEach(d => { expireDealCode(d); expireApproval(d); expirePaymentWindow(d); expireCheckTimer(d); maybeAutoRelease(d); });
     return { ok: true, deals: mine.slice().sort((a, c) => c.createdAt - a.createdAt).map(d => {
@@ -1266,9 +1272,11 @@ const routes = {
         const left = d.approvalExpiresAt ? d.approvalExpiresAt - now() : null;
         if (left !== null && left > 0 && left < 120000) problems.push({ severity: 'warning', kind: 'approval-expiring', message: 'Approval ka 1 ghante ka time khatam hone wala hai (' + Math.ceil(left / 1000) + ' sec bache hain) — jaldi approve ya reject karein.', dealCode: d.dealCode, at: d.paidAt });
       }
-      if (d.status === 'expired' && d.checkEndsAt && d.expiredAt && now() - d.expiredAt < 24 * 3600 * 1000
-          && !db.issues.some(i => !i.resolved && i.type === 'check-expired' && i.dealCode === d.dealCode))
-        problems.push({ severity: 'error', kind: 'check-expired', message: 'Deal ka time khatam ho gaya — buyer ne na Confirm kiya na Dispute. Payment hold hai, auto-release nahi hui.', dealCode: d.dealCode, at: d.expiredAt });
+      // v1.4.41 item 3 (user order 7 Dec ~22:00 PKT — "expired wala msg bhi
+      // hatam karo"): the synthetic check-expired problem is GONE — an
+      // expired deal no longer produces an inbox row or a badge count.
+      // sender-mismatch, approval-expiring and dispute-open synthetics
+      // below stay exactly as-is.
       if (d.status === 'disputed') problems.push({ severity: 'error', kind: 'dispute-open', message: 'Dispute khula hua hai — faisla pending hai (Release ya Refund).', dealCode: d.dealCode, at: d.createdAt });
     });
     return { ok: true, serverOk: true, serverVersion: { code: SERVER_APP_VERSION_CODE, name: SERVER_APP_VERSION_NAME },
