@@ -84,8 +84,8 @@ const AUTO_RELEASE_AFTER_7_DAYS = process.env.AUTO_RELEASE_AFTER_7_DAYS === '1';
 const OWNER_PIN = process.env.OWNER_PIN || '';
 // App version the server expects (v1.4.9). The panel flags any account
 // whose app reports an older versionCode via /api/mydeals.
-const SERVER_APP_VERSION_CODE = 51; /* v1.4.46: matches app versionCode 51 */
-const SERVER_APP_VERSION_NAME = '1.4.46';
+const SERVER_APP_VERSION_CODE = 52; /* v1.4.47: matches app versionCode 52 */
+const SERVER_APP_VERSION_NAME = '1.4.47';
 
 const DEFAULT_SETTINGS = { appName: 'Trusted Deal', appEmail: '', currency: 'Rs.' };
 // Normalises a partial/empty db.json (e.g. the repo's `{}` seed): every missing
@@ -414,6 +414,43 @@ function resolveRejectReason(b) {
   return 'Payment mujhe receive nahi hua';
 }
 
+// ---------- v1.4.47: email validation for OTP sends (user order 9 Dec ~05:51 PKT) ----------
+// Same rules as the app (assets/index.html) — keep the two in sync.
+// OTP must NEVER go to a wrong/typo email: Edit Profile had
+// muhammadibrahimtoru@gmail.co (final 'm' of .com missing) and the code
+// STILL went. Format + near-miss typo check run BEFORE any OTP is stored
+// or any email is sent. Errors are machine codes — the app maps them to
+// the current language.
+const COMMON_EMAIL_DOMAINS = ['gmail.com', 'yahoo.com', 'hotmail.com', 'outlook.com', 'icloud.com', 'live.com', 'msn.com', 'protonmail.com', 'aol.com', 'zoho.com'];
+function validEmailFormat(email) { return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(email || '')); }
+function emailDistance(a, b) { // Damerau-Levenshtein (optimal string alignment): a swap counts as 1, so gamil.com is distance 1 from gmail.com
+  const m = a.length, n = b.length;
+  const d = [];
+  for (let i = 0; i <= m; i++) d[i] = [i];
+  for (let j = 0; j <= n; j++) d[0][j] = j;
+  for (let i = 1; i <= m; i++) {
+    for (let j = 1; j <= n; j++) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      let v = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + cost);
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) v = Math.min(v, d[i - 2][j - 2] + 1);
+      d[i][j] = v;
+    }
+  }
+  return d[m][n];
+}
+function emailTypoSuggestion(email) { // full corrected email, or null when the domain is fine / not a near-miss of a common provider
+  const at = String(email || '').indexOf('@');
+  if (at < 1) return null;
+  const local = String(email).slice(0, at);
+  const domain = String(email).slice(at + 1).toLowerCase();
+  if (!domain || domain.indexOf('.') < 0) return null;
+  for (const d of COMMON_EMAIL_DOMAINS) {
+    if (domain === d) return null;
+    if (emailDistance(domain, d) <= 1) return local + '@' + d;
+  }
+  return null;
+}
+
 const routes = {
   'GET /api/health': () => ({ ok: true, service: 'trusted-deal-online', time: new Date().toISOString(),
     users: db.users.length, listings: db.listings.length, chats: db.chats.length, deals: db.deals.length }),
@@ -463,7 +500,16 @@ const routes = {
   // ---------- OTP: 6-digit code, valid 10 min; 60-sec resend cooldown ----------
   'POST /api/sendotpcode': async (b) => {
     const email = String(b.email || '').trim().toLowerCase();
-    if (!email.includes('@')) return { ok: false, error: 'Sahi email likhein.' };
+    // v1.4.47 — validate BEFORE storing any OTP or sending any email:
+    // wrong format or a near-miss typo (gmail.co, gamil.com) gets an error
+    // code and NO code is sent. Duplicate-email early check, Sign Up only:
+    // purpose 'signup' + already-registered email -> 'Already Use', NO code.
+    // Verify / Edit-Profile / Forgot-Password never send the purpose flag,
+    // so a logged-in user can still re-verify their own email.
+    if (!validEmailFormat(email)) return { ok: false, error: 'invalid_email' };
+    const typo = emailTypoSuggestion(email);
+    if (typo) return { ok: false, error: 'email_typo', suggestion: typo };
+    if (String(b.purpose || '') === 'signup' && db.users.find(p => p.email === email)) return { ok: false, error: 'email_already_used' };
     const prev = db.otps.find(o => o.email === email);
     if (prev && now() - prev.sentAt < OTP_RESEND_SECONDS * 1000) return { ok: false, error: '60 second wait karein — phir dobara bhej sakte hain.' };
     const code = String(Math.floor(100000 + Math.random() * 900000));
