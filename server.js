@@ -13215,29 +13215,6 @@ const routes = {
     saveDb();
     return { ok: true, deal: dealPublic(d), refundAmount: reduced };
   },
-  // v1.4.17 — WIPE DEMO DEALS + CHATS (user order 5 Dec 2026 ~21:29 PKT):
-  // clears ALL deals + all chat/message tables so the app looks fresh
-  // like a new user. SIGN-UPS STAY — users, sessions, settings, otps
-  // and listings are NEVER touched. Only the Owner PIN can call it,
-  // from the panel's Deals screen (two confirms there). Live data lives
-  // on the Suga volume (/app/data/db.json) — a GitHub push alone cannot
-  // wipe it, which is why this endpoint exists.
-  'POST /api/adminwipedemos': (b) => {
-    if (!OWNER_PIN || b.ownerPin !== OWNER_PIN) return { ok: false, error: 'Owner PIN ghalat hai.' };
-    const dealsRemoved = db.deals.length;
-    const chatsRemoved = db.chats.length + db.directChats.length + db.supportRequests.length;
-    db.deals = [];
-    db.chats = [];
-    db.messages = [];
-    db.dealMessages = [];
-    db.directChats = [];
-    db.directMessages = [];
-    db.supportRequests = [];
-    db.supportMessages = [];
-    db.issues = [];
-    saveDb();
-    return { ok: true, dealsRemoved, chatsRemoved, usersKept: db.users.length };
-  },
   // Owner resolves a dispute: release to seller OR refund to buyer.
   // Owner-only call allowed: a valid OWNER_PIN alone is enough (admin panel has
   // no user account). The old token + PIN path still works exactly as before.
@@ -13598,6 +13575,7 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'OPTIONS') { send(res, 200, { ok: true }); return; } // CORS preflight for browser pages (web app + link-only Admin Panel)
     const url = new URL(req.url, 'http://localhost');
     if (req.method === 'GET' && url.pathname === '/app') { sendAppHtml(req, res); return; } // v1.4.51: live app UI (small updates by themselves)
+    if (req.method === 'POST' && url.pathname === '/api/adminwipedemos') { send(res, 410, { ok: false, error: 'Wipe feature has been removed. Nothing was deleted.' }); return; } // removed 12 Dec 2026 before public launch: refuse always, delete nothing
     const key = req.method + ' ' + url.pathname;
     const fn = routes[key];
     if (!fn) { send(res, 404, { ok: false, error: 'Not found: ' + key }); return; }
