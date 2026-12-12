@@ -1282,19 +1282,6 @@
               <div id="dealsSummary"></div>
               <div id="dealsViewList"></div>
             </div>
-              <!-- v1.4.17 — WIPE DEMO DEALS + CHATS (user order 5 Dec 2026
-                   ~21:29 PKT): clears ALL deals + chats/messages so the
-                   app looks fresh like a new user. SIGN-UPS STAY — user
-                   accounts are NEVER deleted. Owner PIN is already entered
-                   for this panel session; two confirms before it runs. -->
-              <div class="section" style="margin-top:18px">
-                <h3>Admin maintenance</h3>
-                <p class="section-note">Demo deals aur chats saaf karein — saare deals aur unke messages wipe ho jayenge, accounts (sign-ups) wahi rahenge.</p>
-                <div class="deal-actions">
-                  <button class="btn-refund" id="wipeDemosBtn" type="button">🗑 Wipe demo deals &amp; chats (accounts stay)</button>
-                </div>
-                <div class="deal-result" id="wipeDemosResult" aria-live="polite"></div>
-              </div>
             </div>
             <div id="dealDetailBox" style="display:none">
               <div class="inner-head"><button type="button" class="back-btn" data-back="deals-list" aria-label="Back to Deals">←</button><h2 id="dealDetailTitle">Deal</h2></div>
@@ -1428,38 +1415,6 @@
             showView(dest);
           });
         });
-
-        /* v1.4.17 — WIPE DEMO DEALS + CHATS (user order 5 Dec 2026 ~21:29
-           PKT): two confirms, then /api/adminwipedemos with the Owner
-           PIN already entered for this panel session. Accounts
-           (sign-ups) are NEVER deleted — only deals + messages. */
-        document.getElementById("wipeDemosBtn").addEventListener("click", function () {
-          var btn = document.getElementById("wipeDemosBtn");
-          var result = document.getElementById("wipeDemosResult");
-          if (!ownerPin) { result.className = "deal-result show err"; result.textContent = "Enter the Owner PIN above and tap Open first."; return; }
-          if (!window.confirm("Saare deals aur chats WIPE kar doon? Accounts (sign-ups) REHNE wale hain — sirf deals aur messages delete honge.")) return;
-          if (!window.confirm("Pakka? Ye wapas nahi hoga — TD-269518, TD-225086, TD-654668 aur baaki saare demo deals/chats delete ho jayenge.")) return;
-          btn.disabled = true;
-          result.className = "deal-result show";
-          result.textContent = "Wiping…";
-          postJson("/api/adminwipedemos", { ownerPin: ownerPin }).then(function (r) {
-            btn.disabled = false;
-            if (!r.ok || !r.data || !r.data.ok) {
-              result.className = "deal-result show err";
-              var m = r.data && (r.data.error || r.data.message);
-              result.textContent = m ? String(m) : REACH_ERROR;
-              return;
-            }
-            result.className = "deal-result show ok";
-            result.textContent = "Wipe ho gaya — " + (r.data.dealsRemoved || 0) + " deals aur " + (r.data.chatsRemoved || 0) + " chats delete. " + (r.data.usersKept || 0) + " accounts wahi hain.";
-            loadPanel(false);
-          }).catch(function () {
-            btn.disabled = false;
-            result.className = "deal-result show err";
-            result.textContent = REACH_ERROR;
-          });
-        });
-
         function avatarInitial(name) { return (name || "?").trim().charAt(0).toUpperCase() || "?"; }
 
         function show(el, text) {
