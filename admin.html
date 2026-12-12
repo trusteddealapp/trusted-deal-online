@@ -65,6 +65,18 @@
         padding: 28px 16px 56px;
       }
 
+      /* PIN screen: card sits in the middle of the screen (user order
+         12 Dec 2026). Only before the PIN is entered — after that the
+         dashboard layout is untouched. */
+      body:not(.pin-done) .wrap {
+        min-height: 100vh;
+        min-height: 100dvh;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+      }
+      body:not(.pin-done) .card { min-width: 0; }
+
       .card {
         background: var(--card);
         border: 1px solid var(--line);
